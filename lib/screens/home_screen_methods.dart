@@ -4756,6 +4756,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
   }) async {
     if (!mounted) return;
     final streakCount = _streak;
+    final hardDay = isLowMood(_checkedInMood);
     await showGeneralDialog(
       context: context,
       barrierDismissible: true,
@@ -4773,6 +4774,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
             scale: scale,
             child: _AllDoneOverlay(
               streakCount: streakCount,
+              hardDay: hardDay,
               nextBestSuggestion: nextBestSuggestion,
               onStartNextBestSpark: () async {
                 final started = await _addAndStartNextBestSpark(
@@ -6477,12 +6479,14 @@ class _LevelUpOverlayCard extends StatelessWidget {
 class _AllDoneOverlay extends StatelessWidget {
   const _AllDoneOverlay({
     required this.streakCount,
+    required this.hardDay,
     required this.onViewStats,
     this.nextBestSuggestion,
     this.onStartNextBestSpark,
   });
 
   final int streakCount;
+  final bool hardDay;
   final VoidCallback onViewStats;
   final _NextBestSparkSuggestion? nextBestSuggestion;
   final Future<void> Function()? onStartNextBestSpark;
@@ -6491,6 +6495,7 @@ class _AllDoneOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     return _AllDoneOverlayBody(
       streakCount: streakCount,
+      hardDay: hardDay,
       onViewStats: onViewStats,
       nextBestSuggestion: nextBestSuggestion,
       onStartNextBestSpark: onStartNextBestSpark,
@@ -6501,12 +6506,14 @@ class _AllDoneOverlay extends StatelessWidget {
 class _AllDoneOverlayBody extends StatefulWidget {
   const _AllDoneOverlayBody({
     required this.streakCount,
+    required this.hardDay,
     required this.onViewStats,
     this.nextBestSuggestion,
     this.onStartNextBestSpark,
   });
 
   final int streakCount;
+  final bool hardDay;
   final VoidCallback onViewStats;
   final _NextBestSparkSuggestion? nextBestSuggestion;
   final Future<void> Function()? onStartNextBestSpark;
@@ -6592,7 +6599,11 @@ class _AllDoneOverlayBodyState extends State<_AllDoneOverlayBody>
                       ),
                       const SizedBox(height: 18),
                       Text(
-                        l10n.tr("You're set for today."),
+                        l10n.tr(
+                          widget.hardDay
+                              ? 'You showed up on a hard day.'
+                              : "You're set for today.",
+                        ),
                         style: theme.textTheme.headlineMedium?.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.w800,

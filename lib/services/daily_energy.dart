@@ -1,13 +1,15 @@
 import 'dart:math';
 
+import 'package:intl/intl.dart';
+
+bool isLowMood(int? mood) => mood == 1 || mood == 2;
+
 /// A day on which one task is enough. It only lowers the goal: the task list
 /// stays as it is, so going back to the normal plan loses nothing.
 class LightDay {
   const LightDay._();
 
   static const int goal = 1;
-
-  static bool _isLow(int? mood) => mood == 1 || mood == 2;
 
   /// Today's answer wins; yesterday's only counts until there is one.
   static bool shouldOffer({
@@ -21,7 +23,7 @@ class LightDay {
     if (active || declined || completedToday > 0 || pendingCount <= goal) {
       return false;
     }
-    return _isLow(todayMood ?? yesterdayMood);
+    return isLowMood(todayMood ?? yesterdayMood);
   }
 
   /// How many of [taskCount] tasks complete the day.
@@ -45,4 +47,36 @@ class EnergyBoost {
   /// the extra task is still among them.
   static int goalFor({required int taskCount, required bool hasBoost}) =>
       hasBoost ? max(taskCount - 1, 1) : taskCount;
+}
+
+/// Days with a low mood, and on how many of them a task was still completed.
+class HardDays {
+  const HardDays({required this.total, required this.showedUp});
+
+  static const int window = 30;
+
+  final int total;
+  final int showedUp;
+
+  /// Both maps are keyed by 'yyyy-MM-dd'. Today only counts once a task is
+  /// done: until then the day is still open, not missed.
+  static HardDays recent({
+    required Map<String, int> moods,
+    required Map<String, int> completions,
+    required DateTime today,
+  }) {
+    var total = 0;
+    var showedUp = 0;
+    for (var ago = 0; ago < window; ago++) {
+      final key = DateFormat(
+        'yyyy-MM-dd',
+      ).format(DateTime(today.year, today.month, today.day - ago));
+      if (!isLowMood(moods[key])) continue;
+      final came = (completions[key] ?? 0) > 0;
+      if (ago == 0 && !came) continue;
+      total++;
+      if (came) showedUp++;
+    }
+    return HardDays(total: total, showedUp: showedUp);
+  }
 }

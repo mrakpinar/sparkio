@@ -1170,6 +1170,30 @@ class AppLocalizations {
   }
 
   static const Map<String, Map<String, String>> _textMap = {
+    'You showed up on a hard day.': {
+      'tr': 'Zor bir günde de geldin.',
+      'es': 'Apareciste en un día difícil.',
+      'de': 'Du warst an einem harten Tag da.',
+      'en': 'You showed up on a hard day.',
+    },
+    'You had 1 hard day in the last {days} days, and you still showed up.': {
+      'tr': 'Son {days} günde 1 zor gün yaşadın, o gün de geldin.',
+      'es': 'En los últimos {days} días tuviste 1 día difícil y aun así apareciste.',
+      'de': 'In den letzten {days} Tagen hattest du 1 harten Tag und warst trotzdem da.',
+      'en': 'You had 1 hard day in the last {days} days, and you still showed up.',
+    },
+    'You had {total} hard days in the last {days} days, and you showed up on all of them.': {
+      'tr': 'Son {days} günde {total} zor gün yaşadın, hepsinde yine geldin.',
+      'es': 'En los últimos {days} días tuviste {total} días difíciles y apareciste en todos.',
+      'de': 'In den letzten {days} Tagen hattest du {total} harte Tage und warst an allen da.',
+      'en': 'You had {total} hard days in the last {days} days, and you showed up on all of them.',
+    },
+    'You had {total} hard days in the last {days} days, and you still showed up on {count}.': {
+      'tr': 'Son {days} günde {total} zor gün yaşadın, {count} tanesinde yine geldin.',
+      'es': 'En los últimos {days} días tuviste {total} días difíciles y aun así apareciste en {count}.',
+      'de': 'In den letzten {days} Tagen hattest du {total} harte Tage und warst trotzdem an {count} davon da.',
+      'en': 'You had {total} hard days in the last {days} days, and you still showed up on {count}.',
+    },
     'You have energy today': {
       'tr': 'Bugün enerjin yerinde',
       'es': 'Hoy tienes energía',

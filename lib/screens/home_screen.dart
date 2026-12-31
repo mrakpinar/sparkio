@@ -792,7 +792,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         ),
                       ),
                     if (allDone)
-                      HomeAllDoneSliver(streakCount: _streak)
+                      HomeAllDoneSliver(
+                        streakCount: _streak,
+                        hardDay: isLowMood(_checkedInMood),
+                      )
                     else
                       HomeFlowModeSliver(
                         task: heroTask,

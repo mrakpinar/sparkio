@@ -155,6 +155,25 @@ void main() {
     expect(await repo.getEnergyBoost('2027-01-16'), isNull);
   });
 
+  test('hard days count the ones the user still showed up on', () {
+    HardDays recent(Map<String, int> completions) => HardDays.recent(
+      moods: const {
+        '2027-01-15': 1, // today
+        '2027-01-14': 2,
+        '2027-01-13': 1,
+        '2027-01-12': 4,
+        '2026-12-01': 1, // outside the window
+      },
+      completions: completions,
+      today: DateTime(2027, 1, 15, 9),
+    );
+    // Today is still open, so it is not counted as missed.
+    final open = recent({'2027-01-14': 1, '2027-01-12': 3});
+    expect((open.total, open.showedUp), (2, 1));
+    final done = recent({'2027-01-15': 1, '2027-01-14': 1});
+    expect((done.total, done.showedUp), (3, 2));
+  });
+
   test('going back to normal clears the light day and is remembered', () async {
     SharedPreferences.setMockInitialValues({});
     final repo = TaskRepository();

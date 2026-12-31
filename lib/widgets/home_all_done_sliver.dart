@@ -4,9 +4,16 @@ import '../app_strings.dart';
 import 'home_hero_art.dart';
 
 class HomeAllDoneSliver extends StatelessWidget {
-  const HomeAllDoneSliver({super.key, this.streakCount});
+  const HomeAllDoneSliver({
+    super.key,
+    this.streakCount,
+    this.hardDay = false,
+  });
 
   final int? streakCount;
+
+  /// Today's mood was low.
+  final bool hardDay;
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +77,11 @@ class HomeAllDoneSliver extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            l10n.tr('All done for today'),
+                            l10n.tr(
+                              hardDay
+                                  ? 'You showed up on a hard day.'
+                                  : 'All done for today',
+                            ),
                             style: text.titleLarge?.copyWith(
                               color: Colors.white,
                               fontWeight: FontWeight.w800,

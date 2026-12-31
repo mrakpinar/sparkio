@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../app_strings.dart';
 import '../models/level_unlocks.dart';
+import '../services/daily_energy.dart';
 import '../services/locale_service.dart';
 import '../services/streak_service.dart';
 import '../services/task_localizer.dart';
@@ -34,7 +35,7 @@ class StatsScreen extends StatelessWidget {
     final total = await repo.getTotalCompleted();
     final best = await repo.getBestStreak();
     final counts = await repo.getCategoryCounts();
-    final dailyHistory = await repo.getDailyHistory(days: 14);
+    final dailyHistory = await repo.getDailyHistory(days: HardDays.window);
     final lastCompleted = await repo.getLastCompletedTask();
     final completionHourCounts = await repo.getCompletionHourCounts();
     final topTaskInsights = await repo.getTopTaskCompletionInsights(limit: 5);
@@ -165,6 +166,11 @@ class _StatsBodyState extends State<_StatsBody> {
     final theme = widget.theme;
     final data = widget.data;
     final series = _buildDailySeries(data.dailyHistory, days: 7);
+    final hardDays = HardDays.recent(
+      moods: data.moodHistory,
+      completions: data.dailyHistory,
+      today: DateTime.now(),
+    );
     final maxDaily = series.isEmpty
         ? 0
         : series.map((e) => e.count).reduce((a, b) => a > b ? a : b);
@@ -256,6 +262,10 @@ class _StatsBodyState extends State<_StatsBody> {
         _SectionHeader(title: l10n.tr('Mood Flow'), icon: Icons.mood_rounded),
         const SizedBox(height: 12),
         _MoodHeatRow(moodHistory: data.moodHistory),
+        if (hardDays.showedUp > 0) ...[
+          const SizedBox(height: 12),
+          _HardDaysNote(hardDays: hardDays),
+        ],
         const SizedBox(height: 24),
         _SectionHeader(
           title: l10n.tr('Recent Win'),
@@ -1004,6 +1014,50 @@ class _MoodHeatRow extends StatelessWidget {
             );
           }).toList(),
         ),
+      ),
+    );
+  }
+}
+
+/// Shown only when there is something to be proud of, never as a miss count.
+class _HardDaysNote extends StatelessWidget {
+  const _HardDaysNote({required this.hardDays});
+
+  final HardDays hardDays;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final HardDays(:total, :showedUp) = hardDays;
+    final text = context.l10n.trf(
+      total == 1
+          ? 'You had 1 hard day in the last {days} days, and you still showed up.'
+          : showedUp == total
+          ? 'You had {total} hard days in the last {days} days, and you showed up on all of them.'
+          : 'You had {total} hard days in the last {days} days, and you still showed up on {count}.',
+      {'total': total, 'count': showedUp, 'days': HardDays.window},
+    );
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: HomeCardStyle.decoration(scheme),
+      child: Row(
+        children: [
+          SparkIconTile(
+            icon: Icons.self_improvement_rounded,
+            tone: TaskCategoryStyle.tone(scheme, 'calm'),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurface,
+                fontWeight: FontWeight.w600,
+                height: 1.4,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
