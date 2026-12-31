@@ -4,6 +4,9 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../app_strings.dart';
+import 'locale_service.dart';
+
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
@@ -33,8 +36,14 @@ class NotificationService {
 
   static const int dailyReminderId = 1001;
   static const _dailyTitle = 'SPARKIO';
-  static const _dailyBody =
-      "Your daily sparks are ready. Let's keep the streak!";
+
+  String _t(String key) => AppLocalizations.lookup(
+    LocaleService.instance.effectiveLanguageCode,
+    key,
+  );
+
+  String get _dailyBody =>
+      _t("Your daily sparks are ready. Let's keep the streak!");
 
   String _formatTaskTimerCountdown(Duration duration) {
     final totalSeconds = duration.inSeconds < 0 ? 0 : duration.inSeconds;
@@ -51,7 +60,7 @@ class NotificationService {
   }
 
   String _taskTimerOngoingBody(Duration remaining) {
-    return 'Time left: ${_formatTaskTimerCountdown(remaining)}';
+    return '${_t('Time left')}: ${_formatTaskTimerCountdown(remaining)}';
   }
 
   AndroidNotificationDetails _androidDetails(String body) {
@@ -135,9 +144,9 @@ class NotificationService {
 
     const androidInit = AndroidInitializationSettings('ic_notification');
     const iosInit = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
 
     const initSettings = InitializationSettings(
@@ -149,19 +158,6 @@ class NotificationService {
       await _plugin.initialize(initSettings);
       await _createAndroidChannels();
 
-      // Android 13+ runtime permission request (best-effort).
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.requestNotificationsPermission();
-      // Request exact alarms permission on supported Android versions (best-effort).
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.requestExactAlarmsPermission();
-
       _initialized = true;
     } catch (e) {
       // If initialization fails, keep _initialized=false so future calls retry.
@@ -169,6 +165,17 @@ class NotificationService {
       print('NOTI: NotificationService.init failed: $e');
       rethrow;
     }
+  }
+
+  /// Asks for the Android 13+ notification permission. Kept out of [init],
+  /// which also runs before the first frame and in the background isolate.
+  Future<void> requestPermissions() async {
+    await _ensureInitialized();
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.requestNotificationsPermission();
   }
 
   Future<void> _createAndroidChannels() async {
@@ -430,7 +437,9 @@ class NotificationService {
 
   Future<void> showRemoteNotification({String? title, String? body}) async {
     await _ensureInitialized();
-    final enabled = await ensureNotificationsEnabled();
+    // Only check: a push can arrive in the background, where nobody can answer
+    // a permission dialog.
+    final enabled = await areNotificationsEnabled();
     if (!enabled) {
       // ignore: avoid_print
       print('NOTI: showRemoteNotification skipped because notifications are disabled');

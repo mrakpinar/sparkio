@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../app_strings.dart';
 
 class SurvivalPromptCard extends StatelessWidget {
   const SurvivalPromptCard({
@@ -61,7 +62,7 @@ class SurvivalPromptCard extends StatelessWidget {
                     const SizedBox(width: 14),
                     Expanded(
                       child: Text(
-                        "Rough day yesterday?",
+                        context.l10n.tr('Rough day yesterday?'),
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           color: Colors.white.withOpacity(0.9),
                           fontWeight: FontWeight.w700,
@@ -73,7 +74,9 @@ class SurvivalPromptCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  "Rest easy today. Enter Survival Mode to preserve your streak with just baseline habits.",
+                  context.l10n.tr(
+                    'Rest easy today. Enter Survival Mode to preserve your streak with just baseline habits.',
+                  ),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Colors.white.withOpacity(0.7),
                     height: 1.4,
@@ -93,7 +96,7 @@ class SurvivalPromptCard extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          "Push Through",
+                          context.l10n.tr('Push Through'),
                           style: TextStyle(
                             color: Colors.white.withOpacity(0.8),
                             fontWeight: FontWeight.w600,
@@ -112,9 +115,9 @@ class SurvivalPromptCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: const Text(
-                          "Survival Mode",
-                          style: TextStyle(
+                        child: Text(
+                          context.l10n.tr('Survival Mode'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,
                           ),

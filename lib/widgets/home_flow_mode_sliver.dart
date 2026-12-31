@@ -9,6 +9,7 @@ import '../services/task_localizer.dart';
 import '../theme/reward_colors.dart';
 import '../theme/home_card_style.dart';
 import 'home_card_entrance.dart';
+import 'home_hero_art.dart';
 
 class HomeFlowModeSliver extends StatelessWidget {
   const HomeFlowModeSliver({
@@ -106,13 +107,37 @@ class HomeFlowModeSliver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The hero is a dark, colored surface in both themes, so everything inside
+    // it is styled with a light-on-color scheme.
+    final palette = HomeHeroPalette.of(task?.category);
+    final base = Theme.of(context);
+    final scheme = base.colorScheme.copyWith(
+      brightness: Brightness.dark,
+      primary: palette.glow,
+      surface: palette.deep,
+      onSurface: Colors.white,
+      onSurfaceVariant: Colors.white.withOpacity(0.86),
+      outline: Colors.white.withOpacity(0.3),
+    );
+    final theme = base.copyWith(
+      brightness: Brightness.dark,
+      colorScheme: scheme,
+    );
+    return SliverToBoxAdapter(
+      child: Theme(
+        data: theme,
+        child: Builder(builder: (context) => _buildCard(context, palette)),
+      ),
+    );
+  }
+
+  Widget _buildCard(BuildContext context, HomeHeroPalette palette) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l10n = context.l10n;
-    final isDark = theme.brightness == Brightness.dark;
-    final brandInk = Color.lerp(
-      scheme.primary, scheme.onSurface, isDark ? 0.3 : 0.2,
-    )!;
+    final switchTime = Duration(
+      milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 380,
+    );
     final cardMinHeight = (MediaQuery.sizeOf(context).height * 0.32)
         .clamp(232.0, 280.0)
         .toDouble();
@@ -129,12 +154,6 @@ class HomeFlowModeSliver extends StatelessWidget {
             taskId: activeTask.id,
           );
     final stepLine = localizedTaskTitle ?? l10n.takeOneEasyBreath;
-    final isCalmTask = activeTask?.category.toLowerCase() == 'calm';
-    final illustrationIcon = switch (activeTask?.category.toLowerCase()) {
-      'body' => Icons.accessibility_new_rounded,
-      'mind' || 'focus' => Icons.my_location_rounded,
-      _ => visual.icon,
-    };
     final safeDailyGoal = dailyGoalCount <= 0 ? 1 : dailyGoalCount;
     final safeDoneToday = completedTodayCount.clamp(0, safeDailyGoal);
     final totalSeconds = activeTask?.totalDurationSeconds ?? 60;
@@ -167,52 +186,53 @@ class HomeFlowModeSliver extends StatelessWidget {
     final taskSummary = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                l10n.yourNextTinyStep,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: brandInk,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+        // Keeps the text clear of the drawing in the top right corner.
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 132),
+          child: Text(
+            l10n.yourNextTinyStep,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: palette.glow,
+              fontWeight: FontWeight.w600,
+              height: 1.3,
             ),
-            if (activeTask != null) ...[
-              const SizedBox(width: 12),
-              ExcludeSemantics(
-                child: SizedBox.square(
-                  dimension: 32,
-                  child: isCalmTask
-                      ? CustomPaint(
-                          painter: _BreathIllustrationPainter(color: visual.tone),
-                        )
-                      : DecoratedBox(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: visual.tone.withOpacity(0.10),
-                          ),
-                          child: Icon(
-                            illustrationIcon,
-                            size: 20,
-                            color: Color.lerp(
-                              visual.tone, scheme.onSurface, isDark ? 0.2 : 0.35,
-                            ),
-                          ),
-                        ),
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          stepLine,
-          softWrap: true,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            color: scheme.onSurface,
-            fontWeight: FontWeight.w800,
-            height: 1.25,
+        SizedBox(height: showMomentumPrompt ? 8 : 78),
+        AnimatedSwitcher(
+          duration: switchTime,
+          // The old title is gone before the new one appears.
+          switchInCurve: const Interval(0.35, 1, curve: Curves.easeOutCubic),
+          switchOutCurve: const Interval(0.65, 1),
+          layoutBuilder: (current, previous) => Stack(
+            children: [
+              // The old title fades out without affecting the card's height.
+              for (final child in previous)
+                Positioned(top: 0, left: 0, right: 0, child: child),
+              ?current,
+            ],
+          ),
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.06, 0),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
+          child: Text(
+            stepLine,
+            key: ValueKey('${activeTask?.id}:$stepLine'),
+            softWrap: true,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: scheme.onSurface,
+              fontSize: 25,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+              height: 1.15,
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -220,9 +240,7 @@ class HomeFlowModeSliver extends StatelessWidget {
           spacing: 6,
           runSpacing: 6,
           children: [
-            _FlowMetaPill(
-              icon: visual.icon, label: visual.label, accent: visual.tone,
-            ),
+            _FlowMetaPill(icon: visual.icon, label: visual.label),
             _FlowMetaPill(
               icon: Icons.schedule_rounded,
               label: _localizedDurationLabel(l10n, activeTask),
@@ -232,259 +250,249 @@ class HomeFlowModeSliver extends StatelessWidget {
         ),
       ],
     );
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: _HomeFlowCardShell(
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(HomeCardStyle.radius - 1.5),
-            clipBehavior: Clip.antiAlias,
-            child: Container(
-              constraints: BoxConstraints(
-                minHeight: cardMinHeight,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: _HomeFlowCardShell(
+        glow: palette.bright,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: _HomeFlowCardShell.borderRadius,
+          clipBehavior: Clip.antiAlias,
+          child: AnimatedContainer(
+            duration: switchTime,
+            curve: Curves.easeOutCubic,
+            constraints: BoxConstraints(minHeight: cardMinHeight),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomLeft,
+                end: Alignment.topRight,
+                colors: [palette.deep, palette.bright],
               ),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(HomeCardStyle.radius - 1.5),
-                gradient: HomeCardStyle.heroGradient(scheme),
-              ),
-              child: Stack(
-                children: [
-                  Positioned(
-                    left: -14,
-                    top: 0,
-                    bottom: 0,
-                    child: IgnorePointer(
-                      child: Container(
-                        width: 3,
-                        color: visual.tone.withOpacity(isDark ? 0.7 : 0.6),
+            ),
+            child: Stack(
+              children: [
+                Positioned(
+                  top: showMomentumPrompt ? 6 : -8,
+                  right: showMomentumPrompt ? 6 : -8,
+                  width: showMomentumPrompt ? 92 : 142,
+                  height: showMomentumPrompt ? 92 : 142,
+                  child: IgnorePointer(
+                    child: AnimatedSwitcher(
+                      duration: switchTime,
+                      switchInCurve: const Interval(
+                        0.35,
+                        1,
+                        curve: Curves.easeOutBack,
+                      ),
+                      switchOutCurve: const Interval(0.65, 1),
+                      transitionBuilder: (child, animation) => ScaleTransition(
+                        scale: animation,
+                        child: FadeTransition(
+                          // easeOutBack overshoots 1; opacity must not.
+                          opacity: animation.drive(_unitRange),
+                          child: child,
+                        ),
+                      ),
+                      child: HomeHeroArt(
+                        key: ValueKey(activeTask?.category.toLowerCase()),
+                        category: activeTask?.category,
+                        color: palette.glow,
                       ),
                     ),
                   ),
-                  if (showMomentumPrompt)
-                    Padding(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              _MomentumMiniRing(
-                                progress: (safeDoneToday / safeDailyGoal)
-                                    .clamp(0.0, 1.0)
-                                    .toDouble(),
-                                color: RewardColors.accent(scheme),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      l10n.niceYouShowedUp,
-                                      style: theme.textTheme.titleMedium
-                                          ?.copyWith(
-                                            color: scheme.onSurface.withOpacity(
-                                              0.94,
-                                            ),
-                                            fontWeight: FontWeight.w800,
-                                            height: 1.1,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      l10n.sparksToday(
-                                        safeDoneToday,
-                                        safeDailyGoal,
-                                      ),
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: RewardColors.foreground(
-                                              scheme,
-                                            ),
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          taskSummary,
-                          const SizedBox(height: 16),
-                          SizedBox(
-                            width: double.infinity,
-                            child: _GradientActionButton(
-                              label: ctaLabel,
-                              onTap: onPrimaryAction,
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: onDoneForToday,
-                            child: Text(l10n.iAmDoneForToday),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    Column(
+                ),
+                if (showMomentumPrompt)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: double.infinity,
-                          padding: EdgeInsets.zero,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              taskSummary,
-                              if (showInlineCta) ...[
-                                const SizedBox(height: 16),
-                                SizedBox(
-                                  width: double.infinity,
-                                  child: _GradientActionButton(
-                                    label: ctaLabel,
-                                    onTap: onPrimaryAction,
-                                    useLightPrimary: !timerFinished,
-                                    icon: timerFinished && !focusSessionAvailable
-                                        ? Icons.check_rounded
-                                        : Icons.play_arrow_rounded,
+                        Row(
+                          children: [
+                            _MomentumMiniRing(
+                              progress: (safeDoneToday / safeDailyGoal)
+                                  .clamp(0.0, 1.0)
+                                  .toDouble(),
+                              color: RewardColors.accent(scheme),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    l10n.niceYouShowedUp,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                          color: scheme.onSurface.withOpacity(
+                                            0.94,
+                                          ),
+                                          fontWeight: FontWeight.w800,
+                                          height: 1.1,
+                                        ),
                                   ),
-                                ),
-                                if (onSuggestAnother != null && !timerActive) ...[
-                                  const SizedBox(height: 4),
-                                  Align(
-                                    alignment: Alignment.center,
-                                    child: TextButton.icon(
-                                      onPressed: onSuggestAnother,
-                                      icon: const Icon(Icons.shuffle_rounded, size: 16),
-                                      label: Text(l10n.tr('Suggest another step')),
-                                      style: TextButton.styleFrom(
-                                        foregroundColor:
-                                            HomeCardStyle.secondaryForeground(scheme),
-                                        minimumSize: const Size(0, 44),
-                                        textStyle: theme.textTheme.labelMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w400,
-                                            ),
-                                      ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    l10n.sparksToday(
+                                      safeDoneToday,
+                                      safeDailyGoal,
+                                    ),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: RewardColors.foreground(scheme),
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        taskSummary,
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: _GradientActionButton(
+                            label: ctaLabel,
+                            onTap: onPrimaryAction,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: onDoneForToday,
+                          style: TextButton.styleFrom(
+                            foregroundColor: HomeCardStyle.secondaryForeground(
+                              scheme,
+                            ),
+                          ),
+                          child: Text(l10n.iAmDoneForToday),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.fromLTRB(
+                          22,
+                          20,
+                          22,
+                          showInlineCta && onSuggestAnother != null ? 10 : 22,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            taskSummary,
+                            if (showInlineCta) ...[
+                              const SizedBox(height: 16),
+                              SizedBox(
+                                width: double.infinity,
+                                child: _GradientActionButton(
+                                  label: ctaLabel,
+                                  onTap: onPrimaryAction,
+                                  useLightPrimary: !timerFinished,
+                                  icon: timerFinished && !focusSessionAvailable
+                                      ? Icons.check_rounded
+                                      : Icons.play_arrow_rounded,
+                                ),
+                              ),
+                              if (onSuggestAnother != null && !timerActive) ...[
+                                const SizedBox(height: 4),
+                                Align(
+                                  alignment: Alignment.center,
+                                  child: TextButton.icon(
+                                    onPressed: onSuggestAnother,
+                                    icon: const Icon(
+                                      Icons.shuffle_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      l10n.tr('Suggest another step'),
+                                    ),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor:
+                                          HomeCardStyle.secondaryForeground(
+                                            scheme,
+                                          ),
+                                      minimumSize: const Size(0, 44),
+                                      textStyle: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w400,
+                                          ),
+                                    ),
+                                  ),
+                                ),
                               ],
-                              if (!showInlineCta) const SizedBox(height: 10),
-                              if (focusSessionAvailable && !timerFinished) ...[
+                            ],
+                            if (!showInlineCta) const SizedBox(height: 10),
+                            if (focusSessionAvailable && !timerFinished) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                timerLabel,
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: scheme.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              _SparkProgressBar(
+                                value: timerProgress,
+                                color: scheme.onSurface,
+                                backgroundColor: scheme.onSurfaceVariant
+                                    .withOpacity(0.2),
+                              ),
+                            ],
+                            if (!focusSessionAvailable &&
+                                (timerRunning || timerPaused)) ...[
+                              _ActiveTimerControlBar(
+                                timerLabel: timerLabel,
+                                running: timerRunning,
+                                paused: timerPaused,
+                                onPauseTap: onPauseAction,
+                                onEndTap: onEndAction,
+                              ),
+                              const SizedBox(height: 10),
+                              _SparkProgressBar(
+                                value: timerProgress,
+                                color: scheme.onSurface,
+                                backgroundColor: scheme.onSurfaceVariant
+                                    .withOpacity(0.2),
+                              ),
+                            ],
+                            if (timerFinished) ...[
+                              const SizedBox(height: 14),
+                              if (focusSessionAvailable) ...[
                                 const SizedBox(height: 12),
                                 Text(
-                                  timerLabel,
+                                  l10n.tr('Timer finished'),
                                   style: theme.textTheme.labelLarge?.copyWith(
                                     color: scheme.onSurface,
                                   ),
                                 ),
                                 const SizedBox(height: 10),
-                                _SparkProgressBar(
-                                  value: timerProgress,
-                                  color: scheme.onSurface,
-                                  backgroundColor: scheme.onSurfaceVariant
-                                      .withOpacity(0.2),
-                                ),
                               ],
-                              if (!focusSessionAvailable &&
-                                  (timerRunning || timerPaused)) ...[
-                                _ActiveTimerControlBar(
-                                  timerLabel: timerLabel,
-                                  running: timerRunning,
-                                  paused: timerPaused,
-                                  onPauseTap: onPauseAction,
-                                  onEndTap: onEndAction,
-                                ),
-                                const SizedBox(height: 10),
-                                _SparkProgressBar(
-                                  value: timerProgress,
-                                  color: scheme.onSurface,
-                                  backgroundColor: scheme.onSurfaceVariant
-                                      .withOpacity(0.2),
-                                ),
-                              ],
-                              if (timerFinished) ...[
-                                if (focusSessionAvailable) ...[
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    l10n.tr('Timer finished'),
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      color: scheme.onSurface,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                ],
-                                _SparkProgressBar(
-                                  value: 1,
-                                  color: scheme.onSurface,
-                                  backgroundColor: scheme.onSurfaceVariant
-                                      .withOpacity(0.2),
-                                ),
-                              ],
+                              _SparkProgressBar(
+                                value: 1,
+                                color: scheme.onSurface,
+                                backgroundColor: scheme.onSurfaceVariant
+                                    .withOpacity(0.2),
+                              ),
                             ],
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-                ],
-              ),
+                      ),
+                    ],
+                  ),
+              ],
             ),
           ),
         ),
       ),
     );
   }
-}
-
-class _BreathIllustrationPainter extends CustomPainter {
-  const _BreathIllustrationPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final radius = size.shortestSide / 2;
-    final wash = Paint()
-      ..shader = RadialGradient(
-        colors: [color.withOpacity(0.16), color.withOpacity(0.015)],
-      ).createShader(Rect.fromCircle(center: center, radius: radius));
-    canvas.drawCircle(center, radius, wash);
-
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = color.withOpacity(0.35);
-    canvas.drawCircle(center, radius * 0.88, ring);
-    canvas.drawCircle(center, radius * 0.62, ring);
-
-    final wave = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round
-      ..color = color.withOpacity(0.8);
-    for (final offset in [-3.5, 3.5]) {
-      final y = center.dy + offset;
-      final path = Path()
-        ..moveTo(center.dx - radius * 0.48, y)
-        ..cubicTo(
-          center.dx - radius * 0.12, y - 4,
-          center.dx + radius * 0.12, y + 4,
-          center.dx + radius * 0.48, y,
-        );
-      canvas.drawPath(path, wave);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _BreathIllustrationPainter oldDelegate) =>
-      color != oldDelegate.color;
 }
 
 class _FlowXpBadge extends StatelessWidget {
@@ -529,30 +537,22 @@ class _FlowXpBadge extends StatelessWidget {
 }
 
 class _FlowMetaPill extends StatelessWidget {
-  const _FlowMetaPill({required this.icon, required this.label, this.accent});
+  const _FlowMetaPill({required this.icon, required this.label});
 
   final IconData icon;
   final String label;
-  final Color? accent;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final tint = accent;
-    final foreground = tint == null
-        ? HomeCardStyle.secondaryForeground(scheme)
-        : scheme.brightness == Brightness.dark
-        ? Color.lerp(tint, scheme.onSurface, 0.2)!
-        : Color.alphaBlend(Colors.black.withOpacity(0.4), tint);
+    final foreground = HomeCardStyle.secondaryForeground(scheme);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
-        color: tint?.withOpacity(0.1) ?? scheme.onSurface.withOpacity(0.04),
-        border: Border.all(
-          color: tint?.withOpacity(0.28) ?? scheme.outline.withOpacity(0.15),
-        ),
+        color: scheme.onSurface.withOpacity(0.10),
+        border: Border.all(color: scheme.onSurface.withOpacity(0.16)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -637,8 +637,8 @@ class _GradientActionButtonState extends State<_GradientActionButton> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final enabled = widget.onTap != null;
-    final lightPrimary = widget.useLightPrimary &&
-        scheme.brightness == Brightness.light;
+    final lightPrimary =
+        widget.useLightPrimary && scheme.brightness == Brightness.light;
     final primaryColor = Color.alphaBlend(
       Colors.black.withOpacity(0.15),
       scheme.primary,
@@ -937,25 +937,34 @@ class _AnimatedPulseDotState extends State<_AnimatedPulseDot>
 }
 
 class _HomeFlowCardShell extends StatelessWidget {
-  const _HomeFlowCardShell({required this.child});
+  const _HomeFlowCardShell({required this.child, required this.glow});
+
+  static const borderRadius = BorderRadius.all(Radius.circular(28));
 
   final Widget child;
+  final Color glow;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return HomeCardEntrance(
       child: DecoratedBox(
-        decoration: HomeCardStyle.decoration(scheme).copyWith(
-          border: Border.all(
-            color: Color.lerp(scheme.outline, scheme.primary, 0.2)!,
-          ),
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          boxShadow: [
+            BoxShadow(
+              color: glow.withOpacity(0.34),
+              blurRadius: 28,
+              spreadRadius: -6,
+              offset: const Offset(0, 14),
+            ),
+          ],
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(1.5),
-          child: child,
-        ),
+        child: child,
       ),
     );
   }
 }
+
+final Animatable<double> _unitRange = Animatable<double>.fromCallback(
+  (value) => value.clamp(0.0, 1.0),
+);

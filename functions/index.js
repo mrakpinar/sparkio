@@ -18,13 +18,20 @@ const auth = new google.auth.GoogleAuth({
 
 const androidpublisher = google.androidpublisher("v3");
 
-exports.verifyPurchase = functions.https.onCall(async (data) => {
-  const packageName = data.packageName;
-  const productId = data.productId;
-  const purchaseToken = data.purchaseToken;
+const ANDROID_PACKAGE_NAME = "com.mrahmiakpinar.sparkio";
+const SUBSCRIPTION_IDS = new Set(["premium_monthly", "premium_yearly"]);
 
-  if (!packageName || !productId || !purchaseToken) {
+exports.verifyPurchase = functions.https.onCall(async (data) => {
+  // Never take the package from the caller: only this app's purchases count.
+  const packageName = ANDROID_PACKAGE_NAME;
+  const productId = data?.productId;
+  const purchaseToken = data?.purchaseToken;
+
+  if (!productId || !purchaseToken) {
     return { valid: false, reason: "missing_fields" };
+  }
+  if (!SUBSCRIPTION_IDS.has(productId)) {
+    return { valid: false, reason: "unknown_product" };
   }
 
   try {
@@ -44,6 +51,7 @@ exports.verifyPurchase = functions.https.onCall(async (data) => {
       expiryTimeMillis: response.data.expiryTimeMillis,
     };
   } catch (error) {
+    console.error("verifyPurchase failed", error?.message || error);
     return { valid: false, reason: "api_error" };
   }
 });

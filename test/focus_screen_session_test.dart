@@ -157,7 +157,7 @@ void main() {
       expect(find.text('00:40'), findsOneWidget);
       final back = tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Continue'));
+      await tester.tap(find.widgetWithText(TextButton, 'Return to session'));
       await tester.pumpAndSettle();
       await back;
       expect(find.byType(FocusScreen), findsOneWidget);
@@ -278,7 +278,7 @@ void main() {
       final results = <bool?>[];
       await _host(tester, _Clock(), results);
       await _open(tester);
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Finish early'));
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Complete early'));
       await tester.pumpAndSettle();
       expect(results, [true]);
       expect(
@@ -404,7 +404,7 @@ void main() {
       await tester.tap(find.byTooltip('Oturumdan çık'));
       await tester.pumpAndSettle();
       expect(find.text('Odak oturumundan çıkılsın mı?'), findsOneWidget);
-      await tester.tap(find.widgetWithText(TextButton, 'Devam et'));
+      await tester.tap(find.widgetWithText(TextButton, 'Oturuma dön'));
       await tester.pumpAndSettle();
       expect(results, isEmpty);
       await tester.tap(find.byTooltip('Oturumdan çık'));

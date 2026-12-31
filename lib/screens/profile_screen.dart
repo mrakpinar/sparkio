@@ -147,11 +147,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   List<int> _recentDailyCounts(Map<String, int> history) {
     final now = DateTime.now();
     return List<int>.generate(7, (index) {
-      final day = DateTime(
-        now.year,
-        now.month,
-        now.day,
-      ).subtract(Duration(days: 6 - index));
+      final day = DateTime(now.year, now.month, now.day - (6 - index));
       final key = _dateKey(day);
       return history[key] ?? 0;
     });
@@ -512,8 +508,9 @@ class _ProfileScreenState extends State<ProfileScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            result.errorMessage ??
-                context.l10n.tr('Unable to claim invite code.'),
+            context.l10n.tr(
+              result.errorMessage ?? 'Unable to claim invite code.',
+            ),
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -1659,11 +1656,7 @@ class _SevenDaySparkCardState extends State<_SevenDaySparkCard>
                 final completed = value > 0;
                 final intensity = completed ? (value / safeMax) : 0.0;
                 final isToday = index == values.length - 1;
-                final day = DateTime(
-                  now.year,
-                  now.month,
-                  now.day,
-                ).subtract(Duration(days: 6 - index));
+                final day = DateTime(now.year, now.month, now.day - (6 - index));
                 final dotColor = completed
                     ? Color.alphaBlend(
                         scheme.primary.withValues(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../app_strings.dart';
 
 class BadgeInfo {
   final String id;
@@ -53,14 +54,14 @@ class HomeBadgeUnlockOverlay extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                'Badge unlocked',
+                context.l10n.tr('Badge unlocked'),
                 style: Theme.of(
                   context,
                 ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 6),
               Text(
-                info.label,
+                context.l10n.tr(info.label),
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: info.color,
@@ -69,7 +70,7 @@ class HomeBadgeUnlockOverlay extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                info.description,
+                context.l10n.tr(info.description),
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -80,7 +81,7 @@ class HomeBadgeUnlockOverlay extends StatelessWidget {
                 width: double.infinity,
                 child: TextButton(
                   onPressed: () => Navigator.of(context).maybePop(),
-                  child: const Text('Nice!'),
+                  child: Text(context.l10n.tr('Nice!')),
                 ),
               ),
             ],

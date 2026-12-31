@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../app_strings.dart';
 import 'sparkio_logo.dart';
 
 class StreakShareCard extends StatelessWidget {
@@ -19,8 +20,11 @@ class StreakShareCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final day = streak > 0 ? streak : 1;
-    final dayLabel = 'DAY $day';
-    final proofLabel = '$doneCount of $totalCount sparks completed';
+    final dayLabel = context.l10n.trf('DAY {day}', {'day': day});
+    final proofLabel = context.l10n.trf(
+      '{done} of {total} sparks completed',
+      {'done': doneCount, 'total': totalCount},
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -196,7 +200,7 @@ class StreakShareCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    'Showing up.',
+                    context.l10n.tr('Showing up.'),
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: Colors.white.withOpacity(0.84),
                       fontSize: 22,

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../app_strings.dart';
+import '../services/ad_service.dart';
 import '../services/task_repository.dart';
 
 const Color _kDrawerDarkBackgroundTop = Color(0xFF090C16);
@@ -209,6 +210,8 @@ class ModernDrawer extends StatefulWidget {
     required this.onOpenPremium,
     required this.selectedLocale,
     required this.onOpenLanguagePicker,
+    required this.reminderEnabled,
+    required this.onToggleReminder,
   });
 
   final bool isDark;
@@ -243,6 +246,8 @@ class ModernDrawer extends StatefulWidget {
   final Future<void> Function() onOpenPremium;
   final Locale? selectedLocale;
   final Future<void> Function() onOpenLanguagePicker;
+  final bool reminderEnabled;
+  final Future<void> Function() onToggleReminder;
 
   @override
   State<ModernDrawer> createState() => _ModernDrawerState();
@@ -380,6 +385,18 @@ class _ModernDrawerState extends State<ModernDrawer>
             surfaceLevel: _DrawerSurfaceLevel.primary,
             onTap: () => runAsyncMenuAction(widget.onOpenLanguagePicker),
           ),
+          _ModernMenuCard(
+            icon: widget.reminderEnabled
+                ? Icons.notifications_active_rounded
+                : Icons.notifications_off_rounded,
+            iconColor: _kLanguageIconColor,
+            iconBackgroundColor: _kLanguageIconBg,
+            title: l10n.tr('Daily reminder'),
+            subtitle: l10n.tr(widget.reminderEnabled ? 'On' : 'Off'),
+            isSubtle: true,
+            surfaceLevel: _DrawerSurfaceLevel.primary,
+            onTap: () => runAsyncMenuAction(widget.onToggleReminder),
+          ),
         ],
       ),
       const SizedBox(height: 16),
@@ -503,6 +520,22 @@ class _ModernDrawerState extends State<ModernDrawer>
             subtitle: l10n.supportReplyTime,
             surfaceLevel: _DrawerSurfaceLevel.tertiary,
             onTap: () => runMenuAction(widget.onOpenContact),
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: AdService.instance.privacyOptionsRequired,
+            builder: (context, required, _) => !required
+                ? const SizedBox.shrink()
+                : _ModernMenuCard(
+                    icon: Icons.privacy_tip_outlined,
+                    iconColor: _kTalkToUsIconColor,
+                    iconBackgroundColor: _kTalkToUsIconBg,
+                    title: l10n.tr('Ad privacy choices'),
+                    subtitle: l10n.tr('Change your ad consent.'),
+                    surfaceLevel: _DrawerSurfaceLevel.tertiary,
+                    onTap: () => runAsyncMenuAction(
+                      AdService.instance.showPrivacyOptions,
+                    ),
+                  ),
           ),
         ],
       ),

@@ -1,3 +1,5 @@
+import '../services/locale_service.dart';
+
 enum InsightUnlockModule { personalInsights }
 
 class LevelUnlocks {
@@ -25,7 +27,11 @@ class LevelUnlocks {
     required int level,
     required String featureName,
   }) {
-    return '$featureName unlocks at Level $level';
+    final locale = LocaleService.instance;
+    return locale.tr('{feature} unlocks at Level {level}', {
+      'feature': locale.tr(featureName),
+      'level': level,
+    });
   }
 
   static String? unlockForLevel(int level) {

@@ -1127,7 +1127,7 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      'AI Coach',
+                                      l10n.tr('AI Coach'),
                                       style: theme.textTheme.titleSmall
                                           ?.copyWith(
                                             fontWeight: FontWeight.w700,
@@ -1141,8 +1141,10 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                 const SizedBox(height: 4),
                                 Text(
                                   widget.premiumActive
-                                      ? 'Generate personalized daily sparks in one tap.'
-                                      : 'Create smart habits for you.',
+                                      ? l10n.tr(
+                                          'Generate personalized daily sparks in one tap.',
+                                        )
+                                      : l10n.tr('Create smart habits for you.'),
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: isDark
                                         ? Colors.white.withOpacity(0.65)
@@ -1151,9 +1153,9 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                 ),
                                 const SizedBox(height: 10),
                                 _AiCoachPreview(
-                                  lines: const [
-                                    'Drink water every 2h \uD83D\uDCA7',
-                                    '5-min stretch at night \uD83C\uDF19',
+                                  lines: [
+                                    '${l10n.tr('Drink water every 2h')} \uD83D\uDCA7',
+                                    '${l10n.tr('5-min stretch at night')} \uD83C\uDF19',
                                   ],
                                 ),
                                 const SizedBox(height: 10),
@@ -1173,7 +1175,7 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                           ),
                                     label: Text(
                                       widget.premiumActive
-                                          ? 'Generate with AI'
+                                          ? l10n.tr('Generate with AI')
                                           : l10n.tr('Try Premium'),
                                     ),
                                     style: ElevatedButton.styleFrom(
@@ -1841,7 +1843,9 @@ class _CreatorPackTile extends StatelessWidget {
                       surfaceOpacity: 0.9,
                     ),
                     child: Text(
-                      'Lv ${pack.requiredLevel}',
+                      context.l10n.trf('Lv {level}', {
+                        'level': pack.requiredLevel,
+                      }),
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: scheme.onSurfaceVariant,

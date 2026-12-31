@@ -98,7 +98,7 @@ class _DailyMoodSheetState extends State<DailyMoodSheet> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        l10n.tr("Let's  reset your day."),
+                        l10n.tr("Let's reset your day."),
                         style: theme.textTheme.titleLarge?.copyWith(
                           color: scheme.onSurface,
                           fontWeight: FontWeight.w700,

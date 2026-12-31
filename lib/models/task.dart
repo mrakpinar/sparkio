@@ -72,31 +72,48 @@ class Task {
     final difficulty = _normalizeDifficulty(m['difficulty'] as String?);
     final category = m['category'] as String? ?? 'mind';
     final rawTitle = (m['title'] as String?) ?? '';
+    final isCustom = (m['isCustom'] as bool?) ?? false;
+    final assignmentId =
+        rawAssignmentId is String && rawAssignmentId.trim().isNotEmpty
+        ? rawAssignmentId
+        : null;
+    // The user's own tasks and tasks already placed in a day are stored values,
+    // not raw catalog input. Rewriting their title or duration on every load
+    // would silently replace what the user saved.
+    final isStoredTask =
+        rawTitle.trim().isNotEmpty && (isCustom || assignmentId != null);
     final normalizedSeconds = _normalizeDurationSeconds(
       (m['durationSeconds'] as num?)?.toInt(),
     );
-    final titleDurationSeconds = _extractDurationSecondsFromTitle(rawTitle);
-    final effectiveDurationSeconds = titleDurationSeconds ?? normalizedSeconds;
-    final normalizedMinutes = _normalizeDuration(
-      difficulty,
-      (m['durationMinutes'] as num?)?.toInt(),
-      durationSeconds: effectiveDurationSeconds,
-    );
+    final effectiveDurationSeconds = isCustom
+        ? normalizedSeconds
+        : durationSecondsFromTitle(rawTitle) ?? normalizedSeconds;
+    final rawMinutes = (m['durationMinutes'] as num?)?.toInt();
+    final normalizedMinutes =
+        isStoredTask &&
+            effectiveDurationSeconds == null &&
+            rawMinutes != null &&
+            rawMinutes > 0
+        ? rawMinutes.clamp(1, 120)
+        : _normalizeDuration(
+            difficulty,
+            rawMinutes,
+            durationSeconds: effectiveDurationSeconds,
+          );
     final totalSeconds = effectiveDurationSeconds ?? (normalizedMinutes * 60);
-    final titleQuality = TaskQualityEngine.sanitize(
-      rawTitle: rawTitle,
-      category: category,
-      durationSeconds: totalSeconds,
-    );
+    final title = isStoredTask
+        ? rawTitle.trim()
+        : TaskQualityEngine.sanitize(
+            rawTitle: rawTitle,
+            category: category,
+            durationSeconds: totalSeconds,
+          ).title;
     return Task(
       id: m['id'] as String,
-      assignmentId: rawAssignmentId is String &&
-              rawAssignmentId.trim().isNotEmpty
-          ? rawAssignmentId
-          : null,
-      title: titleQuality.title,
+      assignmentId: assignmentId,
+      title: title,
       category: category,
-      isCustom: (m['isCustom'] as bool?) ?? false,
+      isCustom: isCustom,
       difficulty: difficulty,
       durationMinutes: normalizedMinutes,
       durationSeconds: effectiveDurationSeconds,
@@ -153,8 +170,21 @@ int? _normalizeDurationSeconds(int? raw) {
   return raw.clamp(1, 360000);
 }
 
-int? _extractDurationSecondsFromTitle(String rawTitle) {
+/// Reads an explicit duration such as "3 minutes" or "1 dk 30 saniye".
+int? durationSecondsFromTitle(String rawTitle) {
   if (rawTitle.trim().isEmpty) return null;
+
+  final compound = RegExp(
+    r'(\d+)\s*(?:dk|dakika|minutes?|mins?|minutos?|minuten?)\s+(\d+)\s*(?:seconds?|secs?|saniye|segundos?|sekunden)',
+    caseSensitive: false,
+  ).allMatches(rawTitle);
+  if (compound.isNotEmpty) {
+    final last = compound.last;
+    final minutes = int.tryParse(last.group(1)!) ?? 0;
+    final seconds = int.tryParse(last.group(2)!) ?? 0;
+    final total = minutes * 60 + seconds;
+    if (total > 0) return total.clamp(1, 360000);
+  }
 
   final matches = RegExp(
     r'(\d+)\s*(?:-\s*)?(seconds?|secs?|sec|saniye|dakika(?:lık)?|minutes?|mins?|min|segundos?|minutos?|sekunden|minute?n?)',

@@ -79,20 +79,24 @@ class SparkioHomeWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.sparkio_home_widget)
             views.setTextViewText(
                 R.id.widget_remaining_value,
-                if (remainingTasks == 1) "1 task left" else "$remainingTasks tasks left"
+                if (remainingTasks == 1) {
+                    context.getString(R.string.widget_one_task_left)
+                } else {
+                    context.getString(R.string.widget_tasks_left, remainingTasks)
+                }
             )
 
             if (!timerActive) {
-                views.setTextViewText(R.id.widget_timer_title, "Active timer")
-                views.setTextViewText(R.id.widget_timer_value, "No active timer")
+                views.setTextViewText(R.id.widget_timer_title, context.getString(R.string.widget_active_timer))
+                views.setTextViewText(R.id.widget_timer_value, context.getString(R.string.widget_no_active_timer))
             } else {
                 views.setTextViewText(
                     R.id.widget_timer_title,
-                    if (timerTaskTitle.isBlank()) "Active timer" else timerTaskTitle
+                    if (timerTaskTitle.isBlank()) context.getString(R.string.widget_active_timer) else timerTaskTitle
                 )
                 views.setTextViewText(
                     R.id.widget_timer_value,
-                    if (timerFinished) "Time is up" else formatDuration(timerRemainingSec)
+                    if (timerFinished) context.getString(R.string.widget_time_is_up) else formatDuration(timerRemainingSec)
                 )
             }
 

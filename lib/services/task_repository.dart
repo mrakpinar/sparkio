@@ -8,6 +8,7 @@ import '../models/focus_session.dart';
 import '../models/onboarding_goal.dart';
 import '../models/challenge_mode.dart';
 import '../models/weekly_plan.dart';
+import 'streak_service.dart';
 import 'task_localizer.dart';
 
 /// A storage API returned false rather than throwing. Keep this distinct from
@@ -470,6 +471,14 @@ class TaskRepository {
   Future<QuerySnapshot<Map<String, dynamic>>> _queryRemoteTasks(
     Future<QuerySnapshot<Map<String, dynamic>>> Function() query,
   ) async {
+    // Offline, Firestore can wait ~10 seconds before it answers. Saved and
+    // built-in tasks are available immediately, so do not hold the home screen.
+    return _queryWithRetries(query).timeout(const Duration(seconds: 8));
+  }
+
+  Future<QuerySnapshot<Map<String, dynamic>>> _queryWithRetries(
+    Future<QuerySnapshot<Map<String, dynamic>>> Function() query,
+  ) async {
     const delays = [200, 500, 1200];
     for (var attempt = 0; attempt < delays.length; attempt++) {
       try {
@@ -674,6 +683,15 @@ class TaskRepository {
   Future<int> getStreakCount() async {
     final sp = await SharedPreferences.getInstance();
     return sp.getInt(_kStreakCount) ?? 0;
+  }
+
+  /// Streak to show today: zero once a full day was missed.
+  Future<int> getVisibleStreak([DateTime? today]) async {
+    return StreakService.visibleStreak(
+      storedStreak: await getStreakCount(),
+      today: today ?? DateTime.now(),
+      lastCompletedDate: DateTime.tryParse(await getLastCompletedDate() ?? ''),
+    );
   }
 
   Future<String?> getLastCompletedDate() async {
@@ -890,7 +908,10 @@ class TaskRepository {
       installDate.month,
       installDate.day,
     );
-    final daysSinceInstall = today.difference(installDay).inDays;
+    final daysSinceInstall = StreakService.calendarDaysBetween(
+      installDay,
+      today,
+    );
 
     final d1Logged = sp.getBool(_kRetentionDay1Logged) ?? false;
     final d7Logged = sp.getBool(_kRetentionDay7Logged) ?? false;
@@ -1574,7 +1595,7 @@ class TaskRepository {
       (k, v) => MapEntry(k, (v as num).toInt()),
     );
     if (days <= 0) return decoded;
-    final cutoff = DateTime.now().subtract(Duration(days: days - 1));
+    final cutoff = StreakService.addCalendarDays(DateTime.now(), -(days - 1));
     final filtered = <String, int>{};
     for (final entry in decoded.entries) {
       final parsed = DateTime.tryParse(entry.key);

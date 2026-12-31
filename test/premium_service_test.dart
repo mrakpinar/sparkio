@@ -51,4 +51,28 @@ void main() {
       expect(await service.isNoAdsActive(), isFalse);
     });
   });
+
+  group('grantSubscriptionUntil', () {
+    test('restoring the same purchase does not add time', () async {
+      final service = PremiumService.instance;
+      final until = DateTime.now().add(const Duration(days: 30));
+      await service.grantSubscriptionUntil(until);
+      await service.grantSubscriptionUntil(until);
+      expect(await service.getPremiumUntilEpoch(), until.millisecondsSinceEpoch);
+      expect(await service.getNoAdsUntilEpoch(), until.millisecondsSinceEpoch);
+    });
+
+    test('a renewal extends, an older date never shortens', () async {
+      final service = PremiumService.instance;
+      final renewed = DateTime.now().add(const Duration(days: 60));
+      await service.grantSubscriptionUntil(renewed);
+      await service.grantSubscriptionUntil(
+        DateTime.now().add(const Duration(days: 30)),
+      );
+      expect(
+        await service.getPremiumUntilEpoch(),
+        renewed.millisecondsSinceEpoch,
+      );
+    });
+  });
 }

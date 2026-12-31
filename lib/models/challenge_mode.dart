@@ -386,7 +386,7 @@ class ActiveChallenge {
   DateTime? get endDate {
     final start = startDate;
     if (start == null) return null;
-    return start.add(Duration(days: durationDays - 1));
+    return DateTime(start.year, start.month, start.day + durationDays - 1);
   }
 
   bool includesDate(String dateKey) {

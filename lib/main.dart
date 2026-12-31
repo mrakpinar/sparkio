@@ -8,13 +8,10 @@ import 'services/notification_service.dart';
 import 'services/theme_service.dart';
 import 'services/task_repository.dart';
 import 'services/iap_service.dart';
-import 'services/ad_service.dart';
 import 'services/analytics_service.dart';
 import 'services/locale_service.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_options.dart';
@@ -23,51 +20,82 @@ import 'app_strings.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  // The system already displays messages that carry a `notification` payload.
+  // Showing one here as well would duplicate it.
+  if (message.notification != null) return;
+  final title = message.data['title'];
+  final body = message.data['body'];
+  if (title is! String && body is! String) return;
+
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  FirebaseAnalytics.instance;
-  await NotificationService.instance.init();
+  await LocaleService.instance.load();
   await NotificationService.instance.showRemoteNotification(
-    title: message.notification?.title,
-    body: message.notification?.body,
+    title: title is String ? title : null,
+    body: body is String ? body : null,
   );
+}
+
+/// A failing startup step must never keep the user on the splash screen.
+Future<void> _guard(String step, Future<void> Function() run) async {
+  try {
+    await run();
+  } catch (error, stack) {
+    debugPrint('STARTUP: $step failed: $error\n$stack');
+  }
 }
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-  await NotificationService.instance.init();
-  final xpProgress = await TaskRepository().getXpProgress();
-  await ThemeService.instance.load(level: xpProgress.level);
-  await LocaleService.instance.load();
-  if (!AdService.hideAdsForScreenshots) {
-    await MobileAds.instance.initialize();
-  }
-  await IapService.instance.init();
-  final messaging = FirebaseMessaging.instance;
-  await messaging.requestPermission(alert: true, badge: true, sound: true);
-  await messaging.setAutoInitEnabled(true);
-  await messaging.subscribeToTopic('all_users');
-  await LocaleService.instance.syncPushLanguage();
-  final token = await messaging.getToken();
-  if (kDebugMode) {
-    // ignore: avoid_print
-    print('FCM: token=$token');
-  }
-  FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
-    if (kDebugMode) {
-      // ignore: avoid_print
-      print('FCM: token_refresh=$newToken');
-    }
+  // Local work only before the first frame. Anything that needs the network or
+  // asks the user something runs afterwards in _startBackgroundServices.
+  await _guard('firebase', () async {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
   });
+  await _guard('locale', LocaleService.instance.load);
+  await _guard('theme', () async {
+    final xpProgress = await TaskRepository().getXpProgress();
+    await ThemeService.instance.load(level: xpProgress.level);
+  });
+  await _guard('notifications', NotificationService.instance.init);
+  runApp(const SparkioApp());
+  unawaited(_startBackgroundServices());
+}
+
+Future<void> _startBackgroundServices() async {
+  unawaited(
+    _guard('purchases', () async {
+      await IapService.instance.init();
+      await IapService.instance.syncActiveSubscriptions();
+    }),
+  );
+  await _guard(
+    'notification permission',
+    NotificationService.instance.requestPermissions,
+  );
+  await _guard('messaging', _setUpMessaging);
+}
+
+Future<void> _setUpMessaging() async {
   FirebaseMessaging.onMessage.listen((message) async {
     await NotificationService.instance.showRemoteNotification(
       title: message.notification?.title,
       body: message.notification?.body,
     );
   });
-  runApp(const SparkioApp());
+  final messaging = FirebaseMessaging.instance;
+  await messaging.requestPermission(alert: true, badge: true, sound: true);
+  await messaging.setAutoInitEnabled(true);
+  await LocaleService.instance.syncPushLanguage();
+  await messaging.subscribeToTopic('all_users');
+  final token = await messaging.getToken();
+  if (kDebugMode) {
+    // ignore: avoid_print
+    print('FCM: token=$token');
+  }
 }
 
 class SparkioApp extends StatelessWidget {

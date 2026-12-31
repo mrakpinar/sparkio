@@ -319,7 +319,7 @@ class TaskCard extends StatelessWidget {
                                       const SizedBox(height: 8),
                                       if (checked)
                                         Text(
-                                          '+$xp XP earned',
+                                          context.l10n.trf('+{xp} XP earned', {'xp': xp}),
                                           style: theme.textTheme.labelMedium
                                               ?.copyWith(
                                                 color: Color.alphaBlend(
@@ -1547,8 +1547,12 @@ class _XpRewardBadgeState extends State<_XpRewardBadge>
                     const SizedBox(width: 4),
                     Text(
                       widget.checked
-                          ? 'Earned +${widget.xp} XP'
-                          : '+${widget.xp} XP reward',
+                          ? context.l10n.trf('+{xp} XP earned', {
+                              'xp': widget.xp,
+                            })
+                          : context.l10n.trf('+{xp} XP reward', {
+                              'xp': widget.xp,
+                            }),
                       style: textStyle?.copyWith(
                         fontSize: 11,
                         color: baseTextColor,

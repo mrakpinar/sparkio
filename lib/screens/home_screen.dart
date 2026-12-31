@@ -24,6 +24,8 @@ import '../services/task_repository.dart';
 import '../services/task_completion_writer.dart';
 import '../services/notification_service.dart';
 import '../services/ad_service.dart';
+import '../services/iap_service.dart';
+import '../services/streak_service.dart';
 import '../services/premium_service.dart';
 import '../services/theme_service.dart';
 import '../services/analytics_service.dart';
@@ -195,11 +197,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   late AnimationController _ambientBlob1Ctrl;
   late AnimationController _ambientBlob2Ctrl;
   late final VoidCallback _localeListener = _handleLocaleChanged;
+  late final VoidCallback _premiumListener = _handlePremiumPurchased;
 
   @override
   void initState() {
     super.initState();
     LocaleService.instance.locale.addListener(_localeListener);
+    IapService.instance.premiumRevision.addListener(_premiumListener);
     _ambientBlob1Ctrl = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 10),
@@ -216,6 +220,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void dispose() {
     _calendar.dispose();
     LocaleService.instance.locale.removeListener(_localeListener);
+    IapService.instance.premiumRevision.removeListener(_premiumListener);
     _homeScrollController.dispose();
     _activeTimerTicker?.cancel();
     _focusResumeTicker?.cancel();
@@ -229,6 +234,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   // Helper method to allow extensions to update state
   void _updateState(void Function() fn) {
     setState(fn);
+  }
+
+  /// A purchase or renewal was verified, possibly while Home was in use.
+  Future<void> _handlePremiumPurchased() async {
+    final status = await _controller.loadPremiumStatus();
+    if (!mounted) return;
+    _updateState(() {
+      _premiumActive = status.premiumActive;
+      _premiumUntil = status.premiumUntil;
+      _noAdsUntil = status.noAdsUntil;
+    });
+    await _syncPremiumTopics(_premiumActive);
   }
 
   Future<void> _handleLocaleChanged() async {
@@ -247,6 +264,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _lastCompletedTaskTitle = localizedLastTitle;
     });
     await _repo.saveSelectedTasks(localizedToday);
+    // The scheduled reminder keeps the text it was created with.
+    if (_reminderEnabled) await _controller.applyReminderEnabled(true);
   }
 
   int _onboardingTaskPriority(Task a, Task b) {
@@ -434,10 +453,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           _premiumActive = false;
           _premiumUntil = null;
         });
-        return;
       }
-      // trigger rebuild so remaining label updates
-      _updateState(() {});
     });
   }
 
@@ -838,10 +854,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       ),
                     if (!allDone && _today.isNotEmpty)
                       HomePlanPreviewSliver(
-                        laterCount: max(
-                          pendingTasks.length - (heroTask == null ? 0 : 1),
-                          0,
-                        ),
+                        laterTasks: heroTask == null
+                            ? pendingTasks
+                            : pendingTasks
+                                  .where((task) => !task.hasSameAssignment(heroTask))
+                                  .toList(),
                         onTap: () => unawaited(
                           _openTodayPlanSheet(
                             doneTasks: completedTasks,
@@ -868,7 +885,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         ),
                       if (_poolError != null)
                         HomePoolErrorSliver(
-                          message: 'Sunucuya baglanilamadi, tekrar dene.',
+                          message: LocaleService.instance.tr(_poolError!),
                           onRetry: _retryLoadPool,
                         ),
                       _buildEndOfDayReviewSliver(),

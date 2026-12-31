@@ -1,5 +1,8 @@
 part of 'home_screen.dart';
 
+String _tr(String key, [Map<String, Object> values = const {}]) =>
+    LocaleService.instance.tr(key, values);
+
 extension _HomeScreenStateMethods on _HomeScreenState {
   String _todayKey() => _controller.todayKey(_completionStartedAt);
 
@@ -39,7 +42,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       state.completed,
       period.dayKey,
     );
-    final streak = await _repo.getStreakCount();
+    final streak = await _repo.getVisibleStreak();
     final dismissed = await _repo.getDismissedInAppNudges(period.dayKey);
     final morning = await _repo.getCoachMorningIntention(period.dayKey);
     final evening = await _repo.getCoachEveningReviewDone(period.dayKey);
@@ -836,7 +839,8 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     final weeklyReviewShownWeek = await _repo.getWeeklyReviewShownWeek() ?? '';
 
     // Survival Mode Checks
-    final yesterdayDate = DateTime.now().subtract(const Duration(days: 1));
+    final now = DateTime.now();
+    final yesterdayDate = DateTime(now.year, now.month, now.day - 1);
     final yesterdayKey = DateFormat('yyyy-MM-dd').format(yesterdayDate);
     final moodHistory = await _repo.getMoodHistory();
     final yesterdayMood = moodHistory[yesterdayKey];
@@ -957,7 +961,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       _poolErrorShown = true;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(result.poolError!)));
+      ).showSnackBar(SnackBar(content: Text(_tr(result.poolError!))));
     }
 
     if (_reminderEnabled) {
@@ -995,12 +999,13 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     });
     await _syncPremiumTopics(_premiumActive);
 
-    final sparkWord = result.claimedCredits == 1 ? 'slot' : 'slots';
-    final dayWord = result.claimedCredits == 1 ? 'day' : 'days';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Referral reward applied: +${result.claimedCredits} spark $sparkWord and ${result.claimedCredits} $dayWord premium.',
+          _tr(
+            'Referral reward applied: +{sparks} daily sparks and {days} days of Premium.',
+            {'sparks': result.claimedCredits, 'days': result.claimedCredits},
+          ),
         ),
       ),
     );
@@ -1103,15 +1108,16 @@ extension _HomeScreenStateMethods on _HomeScreenState {
   }
 
   int _dateDiffDays(DateTime from, DateTime to) {
-    final a = DateTime(from.year, from.month, from.day);
-    final b = DateTime(to.year, to.month, to.day);
-    return b.difference(a).inDays;
+    return StreakService.calendarDaysBetween(from, to);
   }
 
   Task _buildStreakRescueTask() {
     return Task(
       id: 'rescue_${_todayKey()}',
-      title: '2-minute reset: breathe slowly and relax your shoulders',
+      title: _repo.localizeTaskTitleForCurrentLocale(
+        '2-minute reset: breathe slowly and relax your shoulders',
+        category: 'calm',
+      ),
       category: 'calm',
       isCustom: true,
       difficulty: 'easy',
@@ -1133,7 +1139,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
 
     final baseLength = withoutOtherRescues.isEmpty
         ? 1
-        : withoutOtherRescues.length;
+        : max(2, withoutOtherRescues.length);
     final updated = <Task>[];
     if (withoutOtherRescues.isEmpty) {
       updated.add(rescueTask);
@@ -1374,9 +1380,10 @@ extension _HomeScreenStateMethods on _HomeScreenState {
   String _nextWeekKeyFrom(String weekKey) {
     final base = _parseDateKeyOrNull(weekKey);
     if (base == null) {
-      return _repo.currentWeekKey(DateTime.now().add(const Duration(days: 7)));
+      final now = DateTime.now();
+      return _repo.currentWeekKey(DateTime(now.year, now.month, now.day + 7));
     }
-    final nextMonday = base.add(const Duration(days: 7));
+    final nextMonday = DateTime(base.year, base.month, base.day + 7);
     return _repo.currentWeekKey(nextMonday);
   }
 
@@ -1609,7 +1616,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                               onPressed: () => Navigator.of(
                                 dialogContext,
                               ).pop(_WeeklyReviewChoice.later),
-                              child: const Text('Later'),
+                              child: Text(_tr('Later')),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -2487,7 +2494,12 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Weekly plan saved: ${_weeklyDoneTotal()}/$total'),
+        content: Text(
+          _tr('Weekly plan saved: {done}/{total}', {
+            'done': _weeklyDoneTotal(),
+            'total': total,
+          }),
+        ),
       ),
     );
   }
@@ -2774,11 +2786,11 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     final resolved = suggestion ?? await _resolveNextBestSparkSuggestion();
     final task = resolved?.task.newAssignment();
     if (task == null) {
-      if (mounted) _showSnack('No next spark suggestion right now.');
+      if (mounted) _showSnack(_tr('No next spark suggestion right now.'));
       return false;
     }
     if (_today.any((item) => item.id == task.id)) {
-      if (mounted) _showSnack('That spark is already in your list.');
+      if (mounted) _showSnack(_tr('That spark is already in your list.'));
       return false;
     }
 
@@ -2803,7 +2815,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     });
     await _startTaskTimer(task);
     if (!mounted) return false;
-    _showSnack('Next best spark started.');
+    _showSnack(_tr('Next best spark started.'));
     return true;
   }
 
@@ -3390,6 +3402,29 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       onOpenPremium: _openPremiumPerksSheet,
       selectedLocale: selectedLocale,
       onOpenLanguagePicker: _openLanguagePicker,
+      reminderEnabled: _reminderEnabled,
+      onToggleReminder: _toggleReminder,
+    );
+  }
+
+  Future<void> _toggleReminder() async {
+    final next = !_reminderEnabled;
+    if (next &&
+        !await NotificationService.instance.ensureNotificationsEnabled()) {
+      if (mounted) {
+        _showSnack(_tr('Allow notifications in your phone settings first.'));
+      }
+      return;
+    }
+    await _repo.setReminderEnabled(next);
+    await _controller.applyReminderEnabled(next);
+    // The daily push from the server follows the same setting.
+    unawaited(LocaleService.instance.syncPushLanguage());
+    _track('daily_reminder_toggled', {'enabled': next});
+    if (!mounted) return;
+    _updateState(() => _reminderEnabled = next);
+    _showSnack(
+      _tr(next ? 'Daily reminders are on.' : 'Daily reminders are off.'),
     );
   }
 
@@ -3401,7 +3436,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       );
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ).showSnackBar(SnackBar(content: Text(_tr(message))));
       return;
     }
     ThemeService.instance.toggle();
@@ -3489,20 +3524,20 @@ extension _HomeScreenStateMethods on _HomeScreenState {
         context: context,
         builder: (dialogContext) {
           return AlertDialog(
-            title: const Text('Enjoying Sparkio?'),
-            content: const Text(
-              'Your progress is great. Would you like to rate the app?',
+            title: Text(_tr('Enjoying Sparkio?')),
+            content: Text(
+              _tr('Your progress is great. Would you like to rate the app?'),
             ),
             actions: [
               TextButton(
                 onPressed: () =>
                     Navigator.of(dialogContext).pop(_RatePromptAction.later),
-                child: const Text('Later'),
+                child: Text(_tr('Later')),
               ),
               FilledButton(
                 onPressed: () =>
                     Navigator.of(dialogContext).pop(_RatePromptAction.rateNow),
-                child: const Text('Rate now'),
+                child: Text(_tr('Rate now')),
               ),
             ],
           );
@@ -3538,7 +3573,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       if (!opened && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Unable to open Instagram right now.'),
+            content: Text(_tr('Unable to open Instagram right now.')),
             backgroundColor: scheme.error,
           ),
         );
@@ -3547,7 +3582,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Unable to open Instagram right now.'),
+          content: Text(_tr('Unable to open Instagram right now.')),
           backgroundColor: scheme.error,
         ),
       );
@@ -3556,21 +3591,21 @@ extension _HomeScreenStateMethods on _HomeScreenState {
 
   // ignore: unused_element
   String _formatRemaining(DateTime? until) {
-    if (until == null) return 'Inactive';
+    if (until == null) return _tr('Inactive');
     final now = DateTime.now();
-    if (!until.isAfter(now)) return 'Expired';
+    if (!until.isAfter(now)) return _tr('Expired');
     final diff = until.difference(now);
     if (diff.inDays >= 1) {
       final days = diff.inDays;
       final hours = diff.inHours % 24;
-      return '${days}d ${hours}h';
+      return _tr('{days}d {hours}h', {'days': days, 'hours': hours});
     }
     if (diff.inHours >= 1) {
       final hours = diff.inHours;
       final mins = diff.inMinutes % 60;
-      return '${hours}h ${mins}m';
+      return _tr('{hours}h {minutes}m', {'hours': hours, 'minutes': mins});
     }
-    return '${diff.inMinutes}m';
+    return _tr('{minutes}m', {'minutes': diff.inMinutes});
   }
 
   Future<void> _grantSpecialTask() async {
@@ -3627,7 +3662,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
               : 'Watch the full ad to unlock.';
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(message),
+              content: Text(_tr(message)),
               backgroundColor: result.failure == RewardFailure.notReady
                   ? scheme.error
                   : null,
@@ -3663,7 +3698,9 @@ extension _HomeScreenStateMethods on _HomeScreenState {
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(noAds ? 'No ads unlocked.' : 'Premium unlocked.'),
+            content: Text(
+              _tr(noAds ? 'No ads unlocked.' : 'Premium unlocked.'),
+            ),
             backgroundColor: scheme.primary,
           ),
         );
@@ -3698,7 +3735,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       };
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      ).showSnackBar(SnackBar(content: Text(_tr(message))));
       return false;
     }
 
@@ -3708,7 +3745,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
 
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Task added.')));
+    ).showSnackBar(SnackBar(content: Text(_tr('Task added.'))));
     return true;
   }
 
@@ -3721,7 +3758,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     if (!result.success) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('AI tasks are Premium only.')),
+        SnackBar(content: Text(_tr('AI tasks are Premium only.'))),
       );
       return;
     }
@@ -3743,7 +3780,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     if (mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('AI task added.')));
+      ).showSnackBar(SnackBar(content: Text(_tr('AI task added.'))));
     }
   }
 
@@ -3759,7 +3796,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(message)));
+        ).showSnackBar(SnackBar(content: Text(_tr(message))));
       }
       _track('task_pack_apply_failed', {
         'pack_id': packId,
@@ -3787,10 +3824,11 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     await _repo.saveCompletedMap(_completed);
     unawaited(_syncHomeWidgetSnapshot());
 
-    final noun = added.length == 1 ? 'task' : 'tasks';
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${added.length} $noun added from pack.')),
+        SnackBar(content: Text(
+            _tr('Tasks added from pack: {count}', {'count': added.length}),
+          )),
       );
     }
     for (final task in added) {
@@ -3821,7 +3859,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text(message)));
+        ).showSnackBar(SnackBar(content: Text(_tr(message))));
       }
       _track('creator_pack_apply_failed', {
         'creator_pack_id': creatorPackId,
@@ -3849,11 +3887,12 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     await _repo.saveCompletedMap(_completed);
     unawaited(_syncHomeWidgetSnapshot());
 
-    final noun = added.length == 1 ? 'task' : 'tasks';
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${added.length} $noun added from creator pack.'),
+          content: Text(
+            _tr('Tasks added from pack: {count}', {'count': added.length}),
+          ),
         ),
       );
     }
@@ -3903,7 +3942,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       _poolErrorShown = true;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(result.poolError!)));
+      ).showSnackBar(SnackBar(content: Text(_tr(result.poolError!))));
     }
     return result.pool;
   }
@@ -3919,15 +3958,26 @@ extension _HomeScreenStateMethods on _HomeScreenState {
   Future<void> _runRewardedAction({
     required Future<bool> Function() action,
     required String successMessage,
+    required String failureMessage,
+    Future<bool> Function()? isEligible,
   }) async {
     if (_rewardBusy) return;
     _updateState(() => _rewardBusy = true);
+
+    // Never let someone watch an ad for a reward they cannot receive.
+    if (isEligible != null && !await isEligible()) {
+      if (mounted) {
+        _showSnack(failureMessage);
+        _updateState(() => _rewardBusy = false);
+      }
+      return;
+    }
 
     final ready = await _controller.ensureRewardedReady();
     if (!ready) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not load ad. Try again later.')),
+          SnackBar(content: Text(_tr('Could not load ad. Try again later.'))),
         );
       }
       if (mounted) _updateState(() => _rewardBusy = false);
@@ -3938,7 +3988,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     if (!unlocked) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Watch the full ad to unlock.')),
+          SnackBar(content: Text(_tr('Watch the full ad to unlock.'))),
         );
       }
       if (mounted) _updateState(() => _rewardBusy = false);
@@ -3947,7 +3997,10 @@ extension _HomeScreenStateMethods on _HomeScreenState {
 
     final ok = await action();
     if (!ok) {
-      if (mounted) _updateState(() => _rewardBusy = false);
+      if (mounted) {
+        _showSnack(failureMessage);
+        _updateState(() => _rewardBusy = false);
+      }
       return;
     }
 
@@ -4056,6 +4109,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     await _runRewardedAction(
       action: () => _skipOneTask(bypassLimit: true, taskId: taskId),
       successMessage: 'Task skipped.',
+      failureMessage: _tr('No extra tasks available.'),
     );
   }
 
@@ -4159,22 +4213,21 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     return true;
   }
 
-  // ignore: unused_element
-  Future<bool> _recoverStreak() async {
-    final lastDone = await _repo.getLastCompletedDate();
+  Future<bool> _canRecoverStreak() async {
+    final lastDone = _parseDateKeyOrNull(await _repo.getLastCompletedDate());
     if (lastDone == null) return false;
+    if (_dateDiffDays(lastDone, DateTime.now()) <= 1) return false;
+    return await _repo.getStreakCount() > 0;
+  }
 
-    final todayKey = _todayKey();
-    if (lastDone == todayKey) return false;
-
-    final yesterdayKey = DateFormat(
-      'yyyy-MM-dd',
-    ).format(DateTime.now().subtract(const Duration(days: 1)));
-
-    if (lastDone == yesterdayKey) return false;
-    if (_streak <= 0) return false;
-
-    await _repo.setLastCompletedDate(yesterdayKey);
+  Future<bool> _recoverStreak() async {
+    if (!await _canRecoverStreak()) return false;
+    final now = DateTime.now();
+    await _repo.setLastCompletedDate(
+      DateFormat('yyyy-MM-dd').format(DateTime(now.year, now.month, now.day - 1)),
+    );
+    final streak = await _repo.getStreakCount();
+    if (mounted) _updateState(() => _streak = streak);
     return true;
   }
 
@@ -4210,7 +4263,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
   void _showSnack(String message) {
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(SnackBar(content: Text(_tr(message))));
   }
 
   Future<bool> _shareImage({
@@ -4225,12 +4278,14 @@ extension _HomeScreenStateMethods on _HomeScreenState {
         previewKey: previewKey,
         filePrefix: filePrefix,
       );
-      final baseText = 'My Sparkio streak: $_streak days.';
+      final baseText = _tr('My Sparkio streak: {count} days.', {
+        'count': _streak,
+      });
       final text = shareText ?? (hint == null ? baseText : '$baseText ($hint)');
       await Share.shareXFiles([XFile(file.path)], text: text);
       return true;
     } catch (_) {
-      if (mounted) _showSnack('Unable to share right now.');
+      if (mounted) _showSnack(_tr('Unable to share right now.'));
       return false;
     }
   }
@@ -4277,7 +4332,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                   children: [
                     Expanded(
                       child: Text(
-                        'Share your streak',
+                        _tr('Share your streak'),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -4291,7 +4346,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                   ],
                 ),
                 Text(
-                  'Your progress, ready for stories.',
+                  _tr('Your progress, ready for stories.'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -4326,7 +4381,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                   child: ElevatedButton.icon(
                     onPressed: _shareImage,
                     icon: const Icon(Icons.ios_share_rounded, size: 20),
-                    label: const Text('Share'),
+                    label: Text(_tr('Share')),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: shareButtonBackground,
                       foregroundColor: scheme.onSurface.withOpacity(0.92),
@@ -4366,23 +4421,23 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     switch (variant) {
       case 'a':
         return {
-          'label': '\uD83D\uDD25 Start My Streak',
-          'subtitle': 'Takes less than 5 seconds',
+          'label': '\uD83D\uDD25 ${_tr('Start My Streak')}',
+          'subtitle': _tr('Takes less than 5 seconds'),
         };
       case 'b':
         return {
-          'label': '\u26A1 Create My Spark',
-          'subtitle': 'Takes less than 5 seconds',
+          'label': '\u26A1 ${_tr('Create My Spark')}',
+          'subtitle': _tr('Takes less than 5 seconds'),
         };
       case 'c':
         return {
-          'label': '\u2728 Begin Today',
-          'subtitle': 'Takes less than 5 seconds',
+          'label': '\u2728 ${_tr('Begin Today')}',
+          'subtitle': _tr('Takes less than 5 seconds'),
         };
       default:
         return {
-          'label': '\u26A1 Create My Spark',
-          'subtitle': 'Takes less than 5 seconds',
+          'label': '\u26A1 ${_tr('Create My Spark')}',
+          'subtitle': _tr('Takes less than 5 seconds'),
         };
     }
   }
@@ -4430,7 +4485,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       0,
       freeSparkSlotLimit,
     );
-    final sparkWord = freeSparkLeft == 1 ? 'spark' : 'sparks';
+    final sparkWord = _tr(freeSparkLeft == 1 ? 'spark' : 'sparks');
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -4442,10 +4497,13 @@ extension _HomeScreenStateMethods on _HomeScreenState {
         return TaskAddSheet(
           canAddTask: _premiumActive || _dailyAddCount < freeSparkSlotLimit,
           addLimitLabel: _premiumActive
-              ? 'Premium: Unlimited Sparks'
+              ? _tr('Premium: Unlimited Sparks')
               : freeSparkLeft > 0
-              ? 'Free Plan: $freeSparkLeft $sparkWord left'
-              : 'Go Unlimited',
+              ? _tr('Free Plan: {count} {unit} left', {
+                  'count': freeSparkLeft,
+                  'unit': sparkWord,
+                })
+              : _tr('Go Unlimited'),
           initialCategory: _customCategory,
           initialDifficulty: _customDifficulty,
           initialDurationMinutes: _customDuration,
@@ -4638,13 +4696,13 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                       ),
                       optionTile(
                         title: l10n.languageDisplayName('tr'),
-                        subtitle: 'Turkce',
+                        subtitle: 'Türkçe',
                         selected: currentSelection?.languageCode == 'tr',
                         onTap: () => selectLocale(const Locale('tr')),
                       ),
                       optionTile(
                         title: l10n.languageDisplayName('es'),
-                        subtitle: 'Espanol',
+                        subtitle: 'Español',
                         selected: currentSelection?.languageCode == 'es',
                         onTap: () => selectLocale(const Locale('es')),
                       ),
@@ -5029,6 +5087,8 @@ extension _HomeScreenStateMethods on _HomeScreenState {
   Future<void> _openSubscribeSheet() async {
     final wasPremium = _premiumActive;
     _track('premium_purchase_opened');
+    // Retries when the store was unreachable at launch.
+    unawaited(IapService.instance.init());
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -5099,7 +5159,8 @@ extension _HomeScreenStateMethods on _HomeScreenState {
               unawaited(
                 _runRewardedAction(
                   action: _addExtraTask,
-                  successMessage: 'Extra task added.',
+                  successMessage: _tr('Extra task added.'),
+                  failureMessage: _tr('No extra tasks available.'),
                 ),
               );
             },
@@ -5107,7 +5168,9 @@ extension _HomeScreenStateMethods on _HomeScreenState {
               unawaited(
                 _runRewardedAction(
                   action: _recoverStreak,
-                  successMessage: 'Streak recovered.',
+                  successMessage: _tr('Streak recovered.'),
+                  failureMessage: _tr('There is no missed streak to recover.'),
+                  isEligible: _canRecoverStreak,
                 ),
               );
             },
@@ -5224,7 +5287,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'Badge unlocked',
+      barrierLabel: _tr('Badge unlocked'),
       barrierColor: Colors.black54,
       transitionDuration: const Duration(milliseconds: 260),
       pageBuilder: (context, _, _) {
@@ -5243,11 +5306,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
   }
 
   String _levelTitleForUi(int level) {
-    if (level >= 20) return 'Flow Master';
-    if (level >= 14) return 'Momentum Maker';
-    if (level >= 9) return 'Consistency Builder';
-    if (level >= 5) return 'Habit Starter';
-    return 'First Spark';
+    return context.l10n.levelTitle(level);
   }
 
   Future<void> _showLevelUpOverlay({
@@ -5263,7 +5322,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
-      barrierLabel: 'Level up',
+      barrierLabel: _tr('Level up'),
       barrierColor: Colors.black54,
       transitionDuration: const Duration(milliseconds: 240),
       pageBuilder: (dialogContext, _, _) {
@@ -5933,7 +5992,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
   }
 
   String _taskTimerFinishedBody(Task task) {
-    return '${task.title} is ready to mark done.';
+    return _tr('{task} is ready to mark done.', {'task': task.title});
   }
 
   bool _isAppResumedForLocalNotifications() {
@@ -5955,7 +6014,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
         await NotificationService.instance.cancelTaskTimer(notificationId);
         await NotificationService.instance.scheduleTaskTimer(
           notificationId: notificationId,
-          title: 'Task timer finished',
+          title: _tr('Task timer finished'),
           body: _taskTimerFinishedBody(task),
           duration: duration,
         );
@@ -5966,7 +6025,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
           final scheme = Theme.of(context).colorScheme;
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Timer notification failed: $e', maxLines: 3),
+              content: Text(_tr('Timer notification could not be scheduled.')),
               backgroundColor: scheme.error,
             ),
           );
@@ -6012,7 +6071,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
         if (shouldShowImmediateCompletionNotification) {
           unawaited(
             NotificationService.instance.showTaskTimerNotification(
-              title: 'Task timer finished',
+              title: _tr('Task timer finished'),
               body: _taskTimerFinishedBody(task),
             ),
           );
@@ -6068,7 +6127,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     if (refreshCount >= _HomeScreenState._maxRefreshPerDay) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Daily refresh limit reached.')),
+          SnackBar(content: Text(_tr('Daily refresh limit reached.'))),
         );
       }
       return;
@@ -6197,7 +6256,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Start a new set',
+                                _tr('Start a new set'),
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w700,
                                   height: 1.22,
@@ -6228,7 +6287,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Take a fresh moment.',
+                          _tr('Take a fresh moment.'),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant.withOpacity(0.76),
                             height: 1.36,
@@ -6246,7 +6305,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Includes a bonus task with Premium.',
+                                _tr('Includes a bonus task with Premium.'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: scheme.onSurfaceVariant.withOpacity(
                                     0.66,
@@ -6266,7 +6325,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                               context,
                             ).pop(_RefreshChoice.premium),
                             icon: Icons.workspace_premium_rounded,
-                            label: 'Continue with Premium',
+                            label: _tr('Continue with Premium'),
                             emphasized: true,
                           ),
                         ),
@@ -6278,7 +6337,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                               context,
                             ).pop(_RefreshChoice.rewarded),
                             icon: Icons.play_circle_outline_rounded,
-                            label: 'Watch a short ad',
+                            label: _tr('Watch a short ad'),
                             emphasized: false,
                           ),
                         ),
@@ -6324,8 +6383,8 @@ extension _HomeScreenStateMethods on _HomeScreenState {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Loading ad, please wait..."),
+          SnackBar(
+            content: Text(_tr("Loading ad, please wait...")),
             duration: Duration(seconds: 2),
           ),
         );
@@ -6339,7 +6398,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text("Couldn't load ad. Please try again."),
+            content: Text(_tr("Couldn't load ad. Please try again.")),
             backgroundColor: scheme.error,
           ),
         );
@@ -6356,8 +6415,8 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       _updateState(() => _refreshing = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Watch the complete ad to unlock new tasks."),
+          SnackBar(
+            content: Text(_tr("Watch the complete ad to unlock new tasks.")),
           ),
         );
       }
@@ -6402,7 +6461,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     if (poolError != null && mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(poolError)));
+      ).showSnackBar(SnackBar(content: Text(_tr(poolError))));
     }
     final lastSeenDate = await _repo.getLastSeenDate();
     final lastSeenIds = await _repo.getLastSeenTaskIds();
@@ -6415,7 +6474,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       _updateState(() => _refreshing = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No tasks available right now.')),
+          SnackBar(content: Text(_tr('No tasks available right now.'))),
         );
       }
       return;
@@ -6450,7 +6509,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text("Not enough tasks available right now."),
+            content: Text(_tr("Not enough tasks available right now.")),
             backgroundColor: scheme.secondary,
           ),
         );
@@ -6501,6 +6560,10 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       " REFRESH: Picked task IDs = ${pickedWithSpecial.map((t) => t.id).toList()}",
     );
 
+    // The running timer belongs to a task that is about to disappear.
+    final replacedTimerTask = _activeTimerTask;
+    if (replacedTimerTask != null) await _cancelTaskTimer(replacedTimerTask);
+
     await _repo.saveSelectedTasks(pickedWithSpecial);
     await _repo.clearCompleted();
     await _controller.updateLastSeen(
@@ -6529,7 +6592,11 @@ extension _HomeScreenStateMethods on _HomeScreenState {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(" New tasks loaded! (${pickedWithSpecial.length})"),
+        content: Text(
+          _tr('New tasks loaded! ({count})', {
+            'count': pickedWithSpecial.length,
+          }),
+        ),
         duration: const Duration(seconds: 2),
         backgroundColor: scheme.primary,
       ),
@@ -6822,7 +6889,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                                                     CrossAxisAlignment.start,
                                                 children: [
                                                   Text(
-                                                    'What should we call you?',
+                                                    _tr('What should we call you?'),
                                                     style: theme
                                                         .textTheme
                                                         .titleLarge
@@ -6833,7 +6900,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                                                   ),
                                                   const SizedBox(height: 2),
                                                   Text(
-                                                    'We use this name across your Sparkio experience.',
+                                                    _tr('We use this name across your Sparkio experience.'),
                                                     style: theme
                                                         .textTheme
                                                         .bodySmall
@@ -7538,14 +7605,14 @@ class _LevelUpOverlayCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Level up',
+                    _tr('Level up'),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
                 Text(
-                  'Lv $previousLevel → $newLevel',
+                  '${_tr('Lv {level}', {'level': previousLevel})} → $newLevel',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: scheme.onSurface.withOpacity(0.62),
                     fontWeight: FontWeight.w600,
@@ -7555,7 +7622,10 @@ class _LevelUpOverlayCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'You reached level $newLevel · $levelTitle',
+              _tr('You reached level {level} · {title}', {
+                'level': newLevel,
+                'title': levelTitle,
+              }),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: scheme.onSurface.withOpacity(0.88),
                 fontWeight: FontWeight.w600,
@@ -7563,7 +7633,7 @@ class _LevelUpOverlayCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Total XP: $totalXp',
+              _tr('Total XP: {xp}', {'xp': totalXp}),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant.withOpacity(0.85),
                 fontWeight: FontWeight.w500,
@@ -7583,7 +7653,9 @@ class _LevelUpOverlayCard extends StatelessWidget {
                   border: Border.all(color: scheme.primary.withOpacity(0.28)),
                 ),
                 child: Text(
-                  'Unlocked: $unlockedFeature',
+                  _tr('Unlocked: {feature}', {
+                    'feature': _tr(unlockedFeature!),
+                  }),
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: scheme.primary,
                     fontWeight: FontWeight.w700,
@@ -7628,7 +7700,10 @@ class _LevelUpOverlayCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '$clampedInLevel/$safeXpToNext XP to next level',
+              _tr('{current}/{total} XP to next level', {
+                'current': clampedInLevel,
+                'total': safeXpToNext,
+              }),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: scheme.onSurface.withOpacity(0.58),
               ),
@@ -7638,7 +7713,7 @@ class _LevelUpOverlayCard extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: FilledButton(
                 onPressed: onClose,
-                child: const Text('Continue'),
+                child: Text(_tr('Continue')),
               ),
             ),
           ],

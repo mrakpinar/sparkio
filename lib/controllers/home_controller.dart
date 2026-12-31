@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:intl/intl.dart';
@@ -507,7 +508,7 @@ class HomeController {
   }
 
   Future<HomeBootstrapResult> bootstrap() async {
-    final streak = await _repo.getStreakCount();
+    final streak = await _repo.getVisibleStreak();
     final reminderEnabled = await _repo.getReminderEnabled();
     final premiumUntilEpoch = await _premium.getPremiumUntilEpoch();
     final noAdsUntilEpoch = await _premium.getNoAdsUntilEpoch();
@@ -564,8 +565,14 @@ class HomeController {
       if (task.isCustom || task.isSpecial) return task;
       final current = task.difficulty.toLowerCase();
       final nextDifficulty = _shiftDifficulty(current, delta);
-      final durationDelta = delta;
-      final nextDuration = (task.durationMinutes + durationDelta).clamp(2, 20);
+      // Do not stretch "Walk for 4 minutes" to five: a duration stated by the
+      // task itself wins over the adaptive adjustment.
+      final hasFixedDuration =
+          task.durationSeconds != null ||
+          durationSecondsFromTitle(task.title) != null;
+      final nextDuration = hasFixedDuration
+          ? task.durationMinutes
+          : (task.durationMinutes + delta).clamp(2, 20);
       return Task(
         id: task.id,
         assignmentId: task.assignmentId,
@@ -624,10 +631,15 @@ class HomeController {
       premiumActive: false,
     );
     if (!premiumActive && dailyAddCount >= freeSparkSlotLimit) {
-      final sparkWord = freeSparkSlotLimit == 1 ? 'spark' : 'sparks';
+      final sparkWord = LocaleService.instance.tr(
+        freeSparkSlotLimit == 1 ? 'spark' : 'sparks',
+      );
       return AddTaskResponse.failure(
         AddTaskFailure.limitReached,
-        message: 'Daily free limit reached ($freeSparkSlotLimit $sparkWord).',
+        message: LocaleService.instance.tr(
+          'Daily free limit reached ({count} {unit}).',
+          {'count': freeSparkSlotLimit, 'unit': sparkWord},
+        ),
       );
     }
 
@@ -699,7 +711,10 @@ class HomeController {
     final list = templates[category] ?? templates['mind']!;
     final rng = Random();
     final title = TaskLocalizer.localizeTitle(list[rng.nextInt(list.length)]);
-    final duration = 5 + rng.nextInt(8);
+    final titleSeconds = durationSecondsFromTitle(title);
+    final duration = titleSeconds == null
+        ? 5 + rng.nextInt(8)
+        : (titleSeconds / 60).ceil();
 
     final task = Task(
       id: 'ai_${DateTime.now().millisecondsSinceEpoch}',
@@ -709,6 +724,7 @@ class HomeController {
       aiSuggested: true,
       difficulty: 'medium',
       durationMinutes: duration,
+      durationSeconds: titleSeconds,
     );
 
     final result = await _appendTask(task: task, current: current);
@@ -980,10 +996,15 @@ class HomeController {
         ? 999
         : (freeSparkSlotLimit - dailyAddCount).clamp(0, 999);
     if (!premiumActive && remainingFreeSlots <= 0) {
-      final sparkWord = freeSparkSlotLimit == 1 ? 'spark' : 'sparks';
+      final sparkWord = LocaleService.instance.tr(
+        freeSparkSlotLimit == 1 ? 'spark' : 'sparks',
+      );
       return TaskPackResponse.failure(
         TaskPackFailure.limitReached,
-        message: 'Daily free limit reached ($freeSparkSlotLimit $sparkWord).',
+        message: LocaleService.instance.tr(
+          'Daily free limit reached ({count} {unit}).',
+          {'count': freeSparkSlotLimit, 'unit': sparkWord},
+        ),
       );
     }
 
@@ -1043,6 +1064,8 @@ class HomeController {
 
   Future<bool> ensureRewardedReady({int maxAttempts = 10}) async {
     if (_adService.rewardedReady) return true;
+    // A previous load may have failed; without this the wait can never succeed.
+    unawaited(_adService.preloadRewarded());
     int attempts = 0;
     while (!_adService.rewardedReady && attempts < maxAttempts) {
       await Future.delayed(const Duration(milliseconds: 500));

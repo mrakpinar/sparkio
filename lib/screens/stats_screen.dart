@@ -1415,7 +1415,7 @@ class _MoodHeatRow extends StatelessWidget {
     final now = DateTime.now();
     // Generate the last 7 days keys
     final keys = List.generate(7, (i) {
-      final d = now.subtract(Duration(days: 6 - i));
+      final d = DateTime(now.year, now.month, now.day - (6 - i));
       return DateFormat('yyyy-MM-dd').format(d);
     });
 
@@ -2280,7 +2280,7 @@ List<_DayStat> _buildDailySeries(Map<String, int> history, {int days = 7}) {
   ];
   final list = <_DayStat>[];
   for (var i = days - 1; i >= 0; i--) {
-    final date = today.subtract(Duration(days: i));
+    final date = DateTime(today.year, today.month, today.day - i);
     final key = DateFormat('yyyy-MM-dd').format(date);
     final weekdayIndex = (date.weekday - 1).clamp(0, 6);
     list.add(
