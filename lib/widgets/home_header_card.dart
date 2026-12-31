@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../app_strings.dart';
 import '../theme/reward_colors.dart';
 import '../theme/home_card_style.dart';
+import 'spark_ui.dart';
 
 class HomeHeaderCard extends StatefulWidget {
   const HomeHeaderCard({
@@ -448,12 +449,8 @@ class _WeekActivityRow extends StatelessWidget {
   final String dayKey;
   final Map<String, int> completions;
 
-  static const _barHeight = 48.0;
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final l10n = context.l10n;
     final materialL10n = MaterialLocalizations.of(context);
     final today = DateUtils.dateOnly(
@@ -480,8 +477,7 @@ class _WeekActivityRow extends StatelessWidget {
       children: [
         for (final (index, day) in days.indexed)
           Expanded(
-            child: _dayBar(
-              theme: theme,
+            child: SparkDayBar(
               // Bars rise from Monday to Sunday.
               riseTime: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
@@ -492,70 +488,9 @@ class _WeekActivityRow extends StatelessWidget {
                   '${l10n.trf('Completed sparks: {count}', {'count': countOf(day)})}',
               fill: countOf(day) / best,
               current: DateUtils.isSameDay(day, today),
-              accent: RewardColors.accent(scheme),
             ),
           ),
       ],
-    );
-  }
-
-  Widget _dayBar({
-    required ThemeData theme,
-    required Duration riseTime,
-    required String letter,
-    required String label,
-    required double fill,
-    required bool current,
-    required Color accent,
-  }) {
-    final scheme = theme.colorScheme;
-    return Semantics(
-      label: label,
-      child: Tooltip(
-        message: label,
-        excludeFromSemantics: true,
-        child: ExcludeSemantics(
-          child: Column(
-            children: [
-              Container(
-                width: 22,
-                height: _barHeight,
-                alignment: Alignment.bottomCenter,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  color: scheme.onSurfaceVariant.withOpacity(0.10),
-                ),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(
-                    begin: 0,
-                    end: fill <= 0 ? 0 : math.max(12.0, _barHeight * fill),
-                  ),
-                  duration: riseTime,
-                  curve: Curves.easeOutCubic,
-                  builder: (context, height, _) => Container(
-                    height: height,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
-                      color: accent.withOpacity(current ? 1 : 0.62),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                letter,
-                maxLines: 1,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: current
-                      ? HomeCardStyle.brandForeground(scheme)
-                      : HomeCardStyle.secondaryForeground(scheme),
-                  fontWeight: current ? FontWeight.w800 : FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

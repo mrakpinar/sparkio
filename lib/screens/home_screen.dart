@@ -37,6 +37,8 @@ import '../controllers/home_controller.dart';
 import '../controllers/home_calendar_controller.dart';
 import '../app_strings.dart';
 import '../theme/home_card_style.dart';
+import '../theme/reward_colors.dart';
+import '../theme/task_category_style.dart';
 import 'task_add_sheet.dart';
 import 'premium_perks_sheet.dart';
 import 'premium_purchase_sheet.dart';
@@ -62,6 +64,7 @@ import '../widgets/home_pool_error_sliver.dart';
 import '../widgets/home_all_done_sliver.dart';
 import '../widgets/weekly_plan_sheet.dart';
 import '../widgets/weekly_review_share_card.dart';
+import '../widgets/spark_ui.dart';
 part 'home_screen_methods.dart';
 
 class HomeScreen extends StatefulWidget {

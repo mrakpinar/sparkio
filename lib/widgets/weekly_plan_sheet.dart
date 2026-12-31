@@ -3,50 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../app_strings.dart';
 import '../theme/task_category_style.dart';
-
-BoxDecoration _weeklyPlanSurface(
-  ColorScheme scheme, {
-  Color? tint,
-  double radius = 16,
-  double tintOpacity = 0.08,
-  double? trailingTintOpacity,
-  double surfaceOpacity = 0.98,
-}) {
-  final activeTint = tint ?? scheme.onSurface;
-  final base = Color.alphaBlend(
-    Colors.white.withOpacity(0.02),
-    (scheme.brightness == Brightness.dark
-            ? const Color(0xFF0E1523)
-            : scheme.surface)
-        .withOpacity(surfaceOpacity),
-  );
-  return BoxDecoration(
-    borderRadius: BorderRadius.circular(radius),
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color.alphaBlend(activeTint.withOpacity(tintOpacity * 0.8), base),
-        trailingTintOpacity == null
-            ? Color.alphaBlend(scheme.surface.withOpacity(0.18), base)
-            : Color.alphaBlend(activeTint.withOpacity(trailingTintOpacity), base),
-      ],
-    ),
-    border: Border.all(
-      color: scheme.brightness == Brightness.dark
-          ? Colors.white.withOpacity(0.06)
-          : scheme.outline.withOpacity(0.35),
-    ),
-    boxShadow: [
-      BoxShadow(
-        color: Colors.black.withOpacity(0.18),
-        blurRadius: 20,
-        spreadRadius: -8,
-        offset: const Offset(0, 10),
-      ),
-    ],
-  );
-}
+import '../theme/home_card_style.dart';
+import 'spark_ui.dart';
 
 class WeeklyPlanSheet extends StatefulWidget {
   const WeeklyPlanSheet({
@@ -66,8 +24,7 @@ class WeeklyPlanSheet extends StatefulWidget {
   State<WeeklyPlanSheet> createState() => _WeeklyPlanSheetState();
 }
 
-class _WeeklyPlanSheetState extends State<WeeklyPlanSheet>
-    with SingleTickerProviderStateMixin {
+class _WeeklyPlanSheetState extends State<WeeklyPlanSheet> {
   static const _categories = <String>[
     'mind',
     'body',
@@ -126,412 +83,181 @@ class _WeeklyPlanSheetState extends State<WeeklyPlanSheet>
     return (raw / 4).round().clamp(0, 5);
   }
 
-  late final AnimationController _heroBreathe = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 4800),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _heroBreathe.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    final theme = Theme.of(context);
-    final feedback = _feedback(l10n);
-    final summaryT = (_total / (_categories.length * 5)).clamp(0.0, 1.0);
-    const actionMinHeight = 56.0;
-    final listBottomPadding =
-        actionMinHeight + 16 + MediaQuery.viewPaddingOf(context).bottom;
+    const actionSize = Size.fromHeight(56);
 
-    return SizedBox(
+    return Container(
       height: MediaQuery.of(context).size.height * 0.88,
-      child: Container(
-        decoration:
-            _weeklyPlanSurface(
-              scheme,
-              radius: 32,
-              tintOpacity: 0.06,
-              surfaceOpacity: 0.99,
-            ).copyWith(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(32),
+      decoration: HomeCardStyle.sheet(scheme),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Column(
+            children: [
+              const SparkSheetHandle(),
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Column(
+                    children: [
+                      _buildSummary(l10n),
+                      for (final category in _categories) ...[
+                        const SizedBox(height: 12),
+                        _PlanRow(
+                          category: category,
+                          target: _targets[category] ?? 0,
+                          onChanged: (next) {
+                            setState(() {
+                              _targets[category] = next.clamp(0, 5);
+                            });
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.max,
-              children: [
-                // Drag handle
-                Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: scheme.onSurfaceVariant.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Header
-                AnimatedBuilder(
-                  animation: _heroBreathe,
-                  builder: (context, _) {
-                    final t = Curves.easeInOut.transform(_heroBreathe.value);
-                    final haloOpacity = 0.07 + (0.08 * t);
-                    final iconScale = 0.985 + (0.03 * t);
-                    return Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Positioned(
-                          left: -28,
-                          right: -28,
-                          top: -12,
-                          height: 126,
-                          child: IgnorePointer(
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: RadialGradient(
-                                  center: const Alignment(-0.7, -0.95),
-                                  radius: 1.12,
-                                  colors: [
-                                    scheme.primary.withOpacity(haloOpacity),
-                                    Colors.transparent,
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                          decoration: _weeklyPlanSurface(
-                            scheme,
-                            radius: 20,
-                            tintOpacity: 0.06 + (0.03 * t),
-                            surfaceOpacity: 0.98,
-                          ),
-                          child: Row(
-                            children: [
-                              Transform.scale(
-                                scale: iconScale,
-                                child: Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: _weeklyPlanSurface(
-                                    scheme,
-                                    radius: 13,
-                                    tintOpacity: 0.18,
-                                    surfaceOpacity: 0.96,
-                                  ),
-                                  child: Center(
-                                    child: Image.asset(
-                                      'assets/in_app_icons/calendar.png',
-                                      width: 20,
-                                      height: 20,
-                                      fit: BoxFit.contain,
-                                      color: scheme.brightness == Brightness.dark
-                                          ? scheme.onPrimary
-                                          : scheme.onSurfaceVariant,
-                                      colorBlendMode: BlendMode.srcIn,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      l10n.tr('Plan Your Week'),
-                                      style: theme.textTheme.titleSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: -0.2,
-                                            color: scheme.brightness == Brightness.dark
-                                                ? Colors.white.withOpacity(0.96)
-                                                : scheme.onSurface,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      l10n.tr('Set your goals for this week'),
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: scheme.brightness == Brightness.dark
-                                                ? scheme.onSurfaceVariant.withOpacity(0.72)
-                                                : scheme.onSurfaceVariant,
-                                            fontWeight: FontWeight.w500,
-                                            fontSize: 12.5,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (widget.showSkip)
-                                Container(
-                                  decoration: _weeklyPlanSurface(
-                                    scheme,
-                                    radius: 999,
-                                    tintOpacity: 0.05,
-                                    surfaceOpacity: 0.96,
-                                  ),
-                                  child: IconButton(
-                                    onPressed: widget.onSkip,
-                                    icon: const Icon(Icons.close_rounded),
-                                    tooltip: l10n.tr('Close'),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-
-                Expanded(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: EdgeInsets.only(bottom: listBottomPadding),
-                    child: Column(
-                      children: [
-                        // Categories
-                        for (var i = 0; i < _categories.length; i++)
-                          Padding(
-                            padding: EdgeInsets.only(
-                              bottom: i < _categories.length - 1 ? 10 : 0,
-                            ),
-                            child: _PlanRow(
-                              category: _categories[i],
-                              target: _targets[_categories[i]] ?? 0,
-                              onChanged: (next) {
-                                setState(() {
-                                  _targets[_categories[i]] = next.clamp(0, 5);
-                                });
-                              },
-                            ),
-                          ),
-                        const SizedBox(height: 14),
-
-                        // Dynamic summary
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 12,
-                          ),
-                          decoration: _weeklyPlanSurface(
-                            scheme,
-                            radius: 16,
-                            tintOpacity: 0.05 + (0.06 * summaryT),
-                            surfaceOpacity: 0.98,
-                          ),
-                          child: Row(
-                            children: [
-                              AnimatedContainer(
-                                duration: const Duration(milliseconds: 260),
-                                curve: Curves.easeOutCubic,
-                                padding: const EdgeInsets.all(8),
-                                decoration: _weeklyPlanSurface(
-                                  scheme,
-                                  radius: 12,
-                                  tintOpacity: 0.12 + (0.1 * summaryT),
-                                  surfaceOpacity: 0.96,
-                                ),
-                                child: Image.asset(
-                                  'assets/in_app_icons/sparkle.png',
-                                  width: 16,
-                                  height: 16,
-                                  fit: BoxFit.contain,
-                                  color: scheme.primary,
-                                  colorBlendMode: BlendMode.srcIn,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    AnimatedSwitcher(
-                                      duration: const Duration(
-                                        milliseconds: 220,
-                                      ),
-                                      switchInCurve: Curves.easeOutCubic,
-                                      switchOutCurve: Curves.easeInCubic,
-                                      transitionBuilder: (child, anim) {
-                                        final slide = Tween<Offset>(
-                                          begin: const Offset(0, 0.12),
-                                          end: Offset.zero,
-                                        ).animate(anim);
-                                        return FadeTransition(
-                                          opacity: anim,
-                                          child: SlideTransition(
-                                            position: slide,
-                                            child: child,
-                                          ),
-                                        );
-                                      },
-                                      child: Text(
-                                        feedback.title,
-                                        key: ValueKey(feedback.title),
-                                        style: theme.textTheme.titleSmall
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: -0.1,
-                                            ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      feedback.subtitle,
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: scheme.brightness == Brightness.dark
-                                                ? scheme.onSurfaceVariant.withOpacity(0.88)
-                                                : scheme.onSurfaceVariant,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              AnimatedContainer(
-                                duration: const Duration(milliseconds: 260),
-                                curve: Curves.easeOutCubic,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.centerLeft,
-                                    end: Alignment.centerRight,
-                                    colors: [
-                                      scheme.onSurface.withOpacity(0.9),
-                                      scheme.onSurface,
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(
-                                        0xFF8B7CFF,
-                                      ).withOpacity(0.18 + (0.18 * summaryT)),
-                                      blurRadius: 14,
-                                      spreadRadius: -5,
-                                      offset: const Offset(0, 6),
-                                    ),
-                                  ],
-                                ),
-                                child: Text(
-                                  '$_total',
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w900,
-                                    color: scheme.onPrimary,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Action buttons
-                Row(
-                  children: [
-                    if (widget.showSkip)
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: widget.onSkip,
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            backgroundColor: scheme.brightness == Brightness.dark
-                                ? const Color(0xFF101726)
-                                : scheme.surface,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            side: BorderSide(
-                              color: scheme.brightness == Brightness.dark
-                                  ? Colors.white.withOpacity(0.08)
-                                  : scheme.outline.withOpacity(0.35),
-                              width: 1,
-                            ),
-                          ),
-                          child: Text(
-                            l10n.tr('Not now'),
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onSurface.withOpacity(0.86),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (widget.showSkip) const SizedBox(width: 12),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (widget.showSkip) ...[
                     Expanded(
-                      flex: widget.showSkip ? 1 : 1,
-                      child: FilledButton(
-                        onPressed: () => widget.onSave(_targets),
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          backgroundColor: scheme.onSurface,
-                          foregroundColor: scheme.surface,
-                          disabledBackgroundColor: scheme.brightness == Brightness.dark
-                              ? Color.alphaBlend(
-                                  Colors.white.withOpacity(0.08),
-                                  const Color(0xFF101726),
-                                )
-                              : scheme.surfaceContainerHighest,
-                          disabledForegroundColor: scheme.brightness == Brightness.dark
-                              ? Colors.white70
-                              : scheme.onSurfaceVariant,
-                          minimumSize: const Size.fromHeight(actionMinHeight),
-                          textStyle: theme.textTheme.labelLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 0,
+                      child: OutlinedButton(
+                        onPressed: widget.onSkip,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: actionSize,
+                          backgroundColor: scheme.surface,
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.check_rounded, size: 18),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                l10n.tr('Start this week'),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ],
+                        child: Text(
+                          l10n.tr('Not now'),
+                          textAlign: TextAlign.center,
                         ),
                       ),
                     ),
+                    const SizedBox(width: 12),
                   ],
-                ),
-              ],
-            ),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () => widget.onSave(_targets),
+                      style: FilledButton.styleFrom(minimumSize: actionSize),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.check_rounded, size: 18),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              l10n.tr('Start this week'),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// The week at a glance; follows the sliders below it.
+  Widget _buildSummary(AppLocalizations l10n) {
+    final feedback = _feedback(l10n);
+    return SparkHeroCard(
+      showArt: !widget.showSkip,
+      padding: const EdgeInsets.fromLTRB(22, 14, 10, 22),
+      child: Builder(
+        builder: (context) {
+          final theme = Theme.of(context);
+          final scheme = theme.colorScheme;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.tr('Plan Your Week'),
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.tr('Set your goals for this week'),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (widget.showSkip)
+                    IconButton(
+                      onPressed: widget.onSkip,
+                      icon: const Icon(Icons.close_rounded),
+                      color: Colors.white,
+                      tooltip: l10n.tr('Close'),
+                    )
+                  else
+                    const SizedBox(width: 88),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      layoutBuilder: (current, previous) =>
+                          Stack(children: [...previous, ?current]),
+                      child: Text(
+                        feedback.title,
+                        key: ValueKey(feedback.title),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      feedback.subtitle,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SparkProgressBar(value: _total / (_categories.length * 5)),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -607,48 +333,15 @@ class _PlanRowState extends State<_PlanRow>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = scheme.brightness == Brightness.dark;
-    final accent = _categoryColor(widget.category);
+    final tone = TaskCategoryStyle.tone(scheme, widget.category);
     final level = widget.target.clamp(0, 5);
-    final levelT = level / 5;
-    // Every step adds visible color, including the middle of the scale.
-    final toneStrength = levelT;
-    final levelAccent = Color.lerp(
-      Color.alphaBlend(
-        scheme.surface.withOpacity(isDark ? 0.35 : 0.42),
-        accent,
-      ),
-      accent,
-      toneStrength,
-    )!;
-    final levelTextColor = level == 0
-        ? scheme.onSurfaceVariant.withOpacity(isDark ? 0.72 : 1)
-        : isDark
-        ? Color.lerp(scheme.onSurface, accent, 0.35 + (0.4 * toneStrength))!
-        : Color.alphaBlend(Colors.black.withOpacity(0.45), levelAccent);
+    final active = level > 0;
+    final muted = HomeCardStyle.secondaryForeground(scheme);
 
     return ScaleTransition(
       scale: _scale,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-        decoration: _weeklyPlanSurface(
-          scheme,
-          tint: accent,
-          radius: 16,
-          tintOpacity: 0.025 + ((isDark ? 0.28 : 0.22) * toneStrength),
-          trailingTintOpacity: 0.015 + ((isDark ? 0.18 : 0.14) * toneStrength),
-          surfaceOpacity: 0.98,
-        ).copyWith(
-          border: Border.all(
-            color: Color.lerp(
-              scheme.outline.withOpacity(isDark ? 0.25 : 0.35),
-              accent.withOpacity(isDark ? 0.65 : 0.45),
-              toneStrength,
-            )!,
-          ),
-        ),
+      child: SparkCard(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -658,28 +351,18 @@ class _PlanRowState extends State<_PlanRow>
                 Container(
                   width: 40,
                   height: 40,
-                  decoration: _weeklyPlanSurface(
-                    scheme,
-                    tint: accent,
-                    radius: 12,
-                    tintOpacity: 0.08 + (0.3 * toneStrength),
-                    trailingTintOpacity: 0.04 + (0.16 * toneStrength),
-                    surfaceOpacity: 0.96,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: tone.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Center(
-                    child: TaskCategoryStyle.iconWidget(
-                      widget.category,
-                      size: 20,
-                      color: isDark
-                          ? Color.alphaBlend(
-                              Colors.white.withOpacity(0.26 - (0.12 * toneStrength)),
-                              levelAccent,
-                            )
-                          : levelAccent,
-                    ),
+                  child: TaskCategoryStyle.iconWidget(
+                    widget.category,
+                    size: 20,
+                    color: tone,
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -689,27 +372,25 @@ class _PlanRowState extends State<_PlanRow>
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.2,
-                          color: isDark
-                              ? Colors.white.withOpacity(0.94)
-                              : scheme.onSurface,
+                          color: scheme.onSurface,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
                         _categoryHint(context, widget.category),
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant.withOpacity(isDark ? 0.74 : 1),
+                          color: muted,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Text(
                   _levelLabel(context, level),
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: levelTextColor,
+                    color: active ? tone : muted,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -719,16 +400,11 @@ class _PlanRowState extends State<_PlanRow>
             SliderTheme(
               data: SliderTheme.of(context).copyWith(
                 trackHeight: 8,
-                activeTrackColor: levelAccent.withOpacity(
-                  0.55 + (0.45 * toneStrength),
-                ),
-                inactiveTrackColor: scheme.onSurfaceVariant.withOpacity(0.16),
-                thumbColor: levelAccent,
-                overlayColor: levelAccent.withOpacity(0.12 + (0.1 * toneStrength)),
-                thumbShape: _WeeklyPlanThumbShape(
-                  color: levelAccent,
-                  emphasis: toneStrength,
-                ),
+                activeTrackColor: tone,
+                inactiveTrackColor: tone.withOpacity(0.16),
+                thumbColor: tone,
+                overlayColor: tone.withOpacity(0.12),
+                thumbShape: _WeeklyPlanThumbShape(color: tone),
                 overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
                 trackShape: const RoundedRectSliderTrackShape(),
                 tickMarkShape: SliderTickMarkShape.noTickMark,
@@ -747,7 +423,7 @@ class _PlanRowState extends State<_PlanRow>
                 Text(
                   context.l10n.tr('Light'),
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant.withOpacity(isDark ? 0.74 : 1),
+                    color: muted,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -755,7 +431,7 @@ class _PlanRowState extends State<_PlanRow>
                 Text(
                   context.l10n.tr('Stronger'),
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.onSurfaceVariant.withOpacity(isDark ? 0.74 : 1),
+                    color: muted,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -769,10 +445,9 @@ class _PlanRowState extends State<_PlanRow>
 }
 
 class _WeeklyPlanThumbShape extends SliderComponentShape {
-  const _WeeklyPlanThumbShape({required this.color, required this.emphasis});
+  const _WeeklyPlanThumbShape({required this.color});
 
   final Color color;
-  final double emphasis;
 
   @override
   Size getPreferredSize(bool isEnabled, bool isDiscrete) {
@@ -795,19 +470,8 @@ class _WeeklyPlanThumbShape extends SliderComponentShape {
     required Size sizeWithOverflow,
   }) {
     final canvas = context.canvas;
-    final glowPaint = Paint()
-      ..color = color.withOpacity(0.18 + (0.18 * emphasis))
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
-    final outerPaint = Paint()
-      ..color = Color.alphaBlend(
-        Colors.white.withOpacity(0.28 * (1 - emphasis)),
-        color,
-      );
-    final innerPaint = Paint()..color = Colors.white.withOpacity(0.96);
-
-    canvas.drawCircle(center, 9, glowPaint);
-    canvas.drawCircle(center, 8.5, outerPaint);
-    canvas.drawCircle(center, 3.2, innerPaint);
+    canvas.drawCircle(center, 10, Paint()..color = color);
+    canvas.drawCircle(center, 4, Paint()..color = Colors.white);
   }
 }
 
@@ -852,21 +516,4 @@ String _levelLabel(BuildContext context, int level) {
   if (level <= 1) return l10n.tr('Low');
   if (level <= 3) return l10n.tr('Medium');
   return l10n.tr('High');
-}
-
-Color _categoryColor(String key) {
-  switch (key) {
-    case 'body':
-      return const Color(0xFFF97316); // Orange
-    case 'mind':
-      return const Color(0xFF8B5CF6); // Purple
-    case 'growth':
-      return const Color(0xFF22C55E); // Green
-    case 'calm':
-      return const Color(0xFF06B6D4); // Cyan
-    case 'health':
-      return const Color(0xFFEF4444); // Red
-    default:
-      return const Color(0xFF60A5FA);
-  }
 }

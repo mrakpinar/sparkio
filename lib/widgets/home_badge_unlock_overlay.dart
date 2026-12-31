@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../app_strings.dart';
+import 'spark_ui.dart';
 
 class BadgeInfo {
   final String id;
@@ -24,67 +25,68 @@ class HomeBadgeUnlockOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      type: MaterialType.transparency,
-      child: Center(
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 24),
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(
-              colors: [info.color.withOpacity(0.25), scheme.surface],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            border: Border.all(color: scheme.outline.withOpacity(0.7)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 70,
-                height: 70,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: info.color.withOpacity(0.18),
-                ),
-                child: Icon(info.icon, color: info.color, size: 34),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                context.l10n.tr('Badge unlocked'),
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                context.l10n.tr(info.label),
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: info.color,
+    final l10n = context.l10n;
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 24),
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: SparkHeroCard(
+          category: 'done',
+          padding: const EdgeInsets.fromLTRB(22, 28, 22, 22),
+          child: Builder(
+            builder: (context) {
+              final theme = Theme.of(context);
+              final scheme = theme.colorScheme;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withOpacity(0.16),
+                      ),
+                      child: Icon(info.icon, color: Colors.white, size: 34),
                     ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                context.l10n.tr(info.description),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  child: Text(context.l10n.tr('Nice!')),
-                ),
-              ),
-            ],
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.tr('Badge unlocked'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    l10n.tr(info.label),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.tr(info.description),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SparkHeroButton(
+                    label: l10n.tr('Nice!'),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),

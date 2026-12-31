@@ -1,9 +1,10 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 
 import '../app_strings.dart';
 import '../services/task_repository.dart';
+import '../theme/home_card_style.dart';
+import '../theme/reward_colors.dart';
+import '../widgets/spark_ui.dart';
 
 class BadgesScreen extends StatefulWidget {
   const BadgesScreen({super.key});
@@ -33,163 +34,93 @@ class _BadgesScreenState extends State<BadgesScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final l10n = context.l10n;
 
-    return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0B0F1A) : scheme.background,
-      body: Stack(
-        children: [
-          Positioned.fill(child: _MilestonesAmbientBackground(scheme: scheme)),
-          FutureBuilder<_BadgeProgressData>(
-            future: _loadBadges(),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snapshot.hasError || !snapshot.hasData) {
-                return Center(
-                  child: Text(
-                    l10n.tr('Unable to load badges right now.'),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                );
-              }
+    return SparkPage(
+      title: l10n.tr('Milestones'),
+      child: FutureBuilder<_BadgeProgressData>(
+        future: _loadBadges(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError || !snapshot.hasData) {
+            return Center(
+              child: Text(
+                l10n.tr('Unable to load badges right now.'),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            );
+          }
 
-              final data = snapshot.data!;
-              final earned = data.earned;
-              final totalBadges = _allBadges.length;
-              final earnedCount = _allBadges
-                  .where((badge) => earned.contains(badge.id))
-                  .length;
-              final progress = totalBadges == 0
-                  ? 0.0
-                  : earnedCount / totalBadges;
+          final data = snapshot.data!;
+          final earned = data.earned;
+          final totalBadges = _allBadges.length;
+          final earnedCount = _allBadges
+              .where((badge) => earned.contains(badge.id))
+              .length;
+          final progress = totalBadges == 0 ? 0.0 : earnedCount / totalBadges;
 
-              return CustomScrollView(
-                slivers: [
-                  SliverAppBar(
-                    toolbarHeight: 68,
-                    pinned: false,
-                    floating: true,
-                    snap: true,
-                    elevation: 0,
-                    backgroundColor: Colors.transparent,
-                    surfaceTintColor: Colors.transparent,
-                    scrolledUnderElevation: 0,
-                    centerTitle: false,
-                    titleSpacing: 16,
-                    flexibleSpace: Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(18),
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color.fromRGBO(11, 15, 26, 0.82)
-                                  : scheme.surface.withOpacity(0.94),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: isDark
-                                    ? Colors.white.withOpacity(0.05)
-                                    : scheme.outline.withOpacity(0.3),
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(
-                                    isDark ? 0.25 : 0.06,
-                                  ),
-                                  blurRadius: 22,
-                                  offset: Offset(0, 6),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    title: Text(
-                      l10n.tr('Milestones'),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 20,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    leading: Padding(
-                      padding: const EdgeInsets.only(left: 12),
-                      child: _MilestonesTopIconButton(
-                        icon: Icons.arrow_back_ios_new_rounded,
-                        onTap: () => Navigator.of(context).maybePop(),
-                      ),
-                    ),
+          return CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: _SummaryCard(
+                    earnedCount: earnedCount,
+                    totalBadges: totalBadges,
+                    progress: progress,
+                    revealAnimation: _entryController,
                   ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 8)),
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                      child: _SummaryCard(
-                        earnedCount: earnedCount,
-                        totalBadges: totalBadges,
-                        progress: progress,
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    if (earnedCount > 0) ...[
+                      _SectionHeader(
+                        title: l10n.tr('Completed milestones'),
+                        count: earnedCount,
+                        icon: Icons.check_circle_outline_rounded,
+                      ),
+                      const SizedBox(height: 16),
+                      _BadgeGrid(
+                        badges: _allBadges
+                            .where((badge) => earned.contains(badge.id))
+                            .toList(),
+                        progress: data,
                         revealAnimation: _entryController,
+                        revealStart: 0.18,
+                        emptyMessage: l10n.tr(
+                          'Complete tasks to unlock your first milestone.',
+                        ),
                       ),
+                      const SizedBox(height: 20),
+                    ],
+                    _SectionHeader(
+                      title: l10n.tr('Next milestones'),
+                      icon: Icons.schedule_rounded,
                     ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    sliver: SliverList(
-                      delegate: SliverChildListDelegate([
-                        if (earnedCount > 0) ...[
-                          _SectionHeader(
-                            title: l10n.tr('Completed milestones'),
-                            count: earnedCount,
-                            icon: Icons.check_circle_outline_rounded,
-                          ),
-                          const SizedBox(height: 16),
-                          _BadgeGrid(
-                            badges: _allBadges
-                                .where((badge) => earned.contains(badge.id))
-                                .toList(),
-                            progress: data,
-                            revealAnimation: _entryController,
-                            progressAnimation: _entryController,
-                            revealStart: 0.18,
-                            emptyMessage:
-                                l10n.tr(
-                                  'Complete tasks to unlock your first milestone.',
-                                ),
-                          ),
-                          const SizedBox(height: 20),
-                        ],
-                        _SectionHeader(
-                          title: l10n.tr('Next milestones'),
-                          icon: Icons.schedule_rounded,
-                        ),
-                        const SizedBox(height: 16),
-                        _BadgeGrid(
-                          badges: _allBadges
-                              .where((badge) => !earned.contains(badge.id))
-                              .toList(),
-                          progress: data,
-                          revealAnimation: _entryController,
-                          progressAnimation: _entryController,
-                          revealStart: earnedCount > 0 ? 0.42 : 0.2,
-                          emptyMessage: l10n.tr('All milestones unlocked!'),
-                          locked: true,
-                        ),
-                      ]),
+                    const SizedBox(height: 16),
+                    _BadgeGrid(
+                      badges: _allBadges
+                          .where((badge) => !earned.contains(badge.id))
+                          .toList(),
+                      progress: data,
+                      revealAnimation: _entryController,
+                      revealStart: earnedCount > 0 ? 0.42 : 0.2,
+                      emptyMessage: l10n.tr('All milestones unlocked!'),
+                      locked: true,
                     ),
-                  ),
-                ],
-              );
-            },
-          ),
-        ],
+                  ]),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -229,74 +160,54 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final l10n = context.l10n;
-    const barSpan = 300 / _BadgesScreenState._timelineMs;
-    final barReveal = CurvedAnimation(
-      parent: revealAnimation,
-      curve: const Interval(0.0, barSpan, curve: Curves.easeOut),
-    );
 
     return _StaggeredFadeInUp(
       animation: revealAnimation,
       start: 0.0,
       end: _BadgesScreenState._itemRevealMs / _BadgesScreenState._timelineMs,
       offsetY: 6,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: _milestonesGlassDecoration(
-          scheme,
-          tint: const Color(0xFF8B7CFF),
-          radius: 20,
-          tintOpacity: 0.08,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      child: SparkHeroCard(
+        category: 'done',
+        child: Builder(
+          builder: (context) {
+            final theme = Theme.of(context);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    l10n.trf('{earned} of {total} milestones unlocked', {
-                      'earned': earnedCount,
-                      'total': totalBadges,
-                    }),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 16,
-                      color: scheme.onSurface.withOpacity(0.92),
-                    ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 112),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${(progress * 100).round()}%',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        l10n.trf('{earned} of {total} milestones unlocked', {
+                          'earned': earnedCount,
+                          'total': totalBadges,
+                        }),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  '${(progress * 100).round()}%',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: scheme.brightness == Brightness.dark
-                        ? scheme.onSurface.withOpacity(0.52)
-                        : scheme.onSurfaceVariant,
-                    fontSize: 12,
-                  ),
-                ),
+                const SizedBox(height: 22),
+                SparkProgressBar(value: progress),
               ],
-            ),
-            const SizedBox(height: 14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: AnimatedBuilder(
-                animation: barReveal,
-                builder: (context, _) {
-                  return _SoftProgressBar(
-                    value: progress * barReveal.value,
-                    height: 6,
-                    radius: 999,
-                    trackOpacity: 0.12,
-                    fillOpacity: 0.92,
-                  );
-                },
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -357,14 +268,14 @@ class _SectionHeader extends StatelessWidget {
 
     return Row(
       children: [
-        Icon(icon, size: 17, color: scheme.primary.withOpacity(0.84)),
+        Icon(icon, size: 17, color: HomeCardStyle.brandForeground(scheme)),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
             title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w500,
-              color: scheme.onSurface.withOpacity(0.76),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: scheme.onSurface,
             ),
           ),
         ),
@@ -373,10 +284,8 @@ class _SectionHeader extends StatelessWidget {
           Text(
             '$count',
             style: theme.textTheme.labelSmall?.copyWith(
-              color: scheme.brightness == Brightness.dark
-                  ? scheme.onSurface.withOpacity(0.45)
-                  : scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w500,
+              color: HomeCardStyle.secondaryForeground(scheme),
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -391,7 +300,6 @@ class _BadgeGrid extends StatelessWidget {
     required this.emptyMessage,
     required this.progress,
     required this.revealAnimation,
-    required this.progressAnimation,
     required this.revealStart,
     this.locked = false,
   });
@@ -400,7 +308,6 @@ class _BadgeGrid extends StatelessWidget {
   final String emptyMessage;
   final _BadgeProgressData? progress;
   final Animation<double> revealAnimation;
-  final Animation<double> progressAnimation;
   final double revealStart;
   final bool locked;
 
@@ -422,14 +329,15 @@ class _BadgeGrid extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 520 &&
+        final columns =
+            constraints.maxWidth >= 520 &&
                 MediaQuery.textScalerOf(context).scale(14) <= 18
             ? 2
             : 1;
         final cardWidth = (constraints.maxWidth - (columns - 1) * 12) / columns;
         return Wrap(
           spacing: 12,
-          runSpacing: 16,
+          runSpacing: 12,
           children: List.generate(badges.length, (index) {
             final rowIndex = index ~/ columns;
             final rowStep =
@@ -451,7 +359,6 @@ class _BadgeGrid extends StatelessWidget {
                   badge: badges[index],
                   locked: locked,
                   progress: progress,
-                  progressAnimation: progressAnimation,
                 ),
               ),
             );
@@ -467,121 +374,72 @@ class _BadgeCard extends StatelessWidget {
     required this.badge,
     required this.locked,
     required this.progress,
-    required this.progressAnimation,
   });
 
   final _BadgeDef badge;
   final bool locked;
   final _BadgeProgressData? progress;
-  final Animation<double> progressAnimation;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = scheme.brightness == Brightness.dark;
     final current = progress == null ? 0 : _progressForBadge(badge, progress!);
     final target = badge.target;
     final ratio = target == 0 ? 0.0 : (current / target).clamp(0.0, 1.0);
-    const barSpan = 300 / _BadgesScreenState._timelineMs;
-    final barReveal = CurvedAnimation(
-      parent: progressAnimation,
-      curve: const Interval(0.0, barSpan, curve: Curves.easeOut),
-    );
+    final tone = locked ? null : RewardColors.foreground(scheme);
 
-    return Container(
-      decoration: _milestonesGlassDecoration(
-        scheme,
-        tint: locked ? const Color(0xFF8B7CFF) : const Color(0xFF5DE1FF),
-        radius: 16,
-        tintOpacity: locked ? 0.06 : 0.08,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    return SparkCard(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SparkIconTile(icon: badge.icon, tone: tone, size: 44),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Opacity(
-                  opacity: locked && isDark ? 0.4 : 1,
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: _milestonesGlassDecoration(
-                      scheme,
-                      tint: const Color(0xFF8B7CFF),
-                      radius: 12,
-                      tintOpacity: locked ? 0.06 : 0.12,
-                    ),
-                    child: Icon(
-                      badge.icon,
-                      color: scheme.primary.withOpacity(
-                        locked && isDark ? 0.6 : 0.9,
-                      ),
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              context.l10n.tr(badge.label),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-                color: scheme.onSurface.withOpacity(
-                  isDark ? (locked ? 0.62 : 0.9) : 0.95,
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              context.l10n.tr(badge.description),
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w400,
-                fontSize: 12,
-                color: isDark
-                    ? scheme.onSurface.withOpacity(locked ? 0.52 : 0.64)
-                    : scheme.onSurfaceVariant,
-                height: 16 / 12,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                const Spacer(),
                 Text(
-                  locked ? '$current / $target' : '$target / $target',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontSize: 11,
-                    color: isDark
-                        ? scheme.onSurface.withOpacity(0.48)
-                        : scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w500,
+                  context.l10n.tr(badge.label),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
                   ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  context.l10n.tr(badge.description),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: HomeCardStyle.secondaryForeground(scheme),
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SparkProgressBar(
+                        value: ratio.toDouble(),
+                        height: 6,
+                        color: locked ? null : RewardColors.accent(scheme),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      locked ? '$current / $target' : '$target / $target',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color:
+                            tone ?? HomeCardStyle.secondaryForeground(scheme),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 7),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(1),
-              child: AnimatedBuilder(
-                animation: barReveal,
-                builder: (context, _) {
-                  return _SoftProgressBar(
-                    value: ratio * barReveal.value,
-                    height: 4,
-                    radius: 999,
-                    trackOpacity: 0.12,
-                    fillOpacity: locked ? 0.72 : 0.92,
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -598,28 +456,11 @@ class _EmptyCard extends StatelessWidget {
     final scheme = theme.colorScheme;
 
     return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: _milestonesGlassDecoration(
-        scheme,
-        tint: const Color(0xFF8B7CFF),
-        radius: 16,
-        tintOpacity: 0.06,
-      ),
+      padding: const EdgeInsets.all(16),
+      decoration: HomeCardStyle.decoration(scheme),
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(10),
-              color: scheme.primary.withOpacity(0.12),
-            ),
-            child: Icon(
-              Icons.auto_awesome_rounded,
-              color: scheme.primary,
-              size: 20,
-            ),
-          ),
+          const SparkIconTile(icon: Icons.auto_awesome_rounded),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -631,70 +472,6 @@ class _EmptyCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SoftProgressBar extends StatelessWidget {
-  const _SoftProgressBar({
-    required this.value,
-    required this.height,
-    required this.radius,
-    required this.trackOpacity,
-    required this.fillOpacity,
-  });
-
-  final double value;
-  final double height;
-  final double radius;
-  final double trackOpacity;
-  final double fillOpacity;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = scheme.brightness == Brightness.dark;
-    final clamped = value.clamp(0.0, 1.0);
-
-    return SizedBox(
-      height: height,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(
-              color: scheme.onSurface.withOpacity(
-                isDark ? trackOpacity : 0.18,
-              ),
-            ),
-            FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: clamped.toDouble(),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    stops: const [0.0, 0.28, 1.0],
-                    colors: [
-                      isDark
-                          ? const Color(0xFF8B7CFF).withOpacity(fillOpacity * 0.56)
-                          : const Color(0xFF6D46C8),
-                      isDark
-                          ? const Color(0xFF8B7CFF).withOpacity(fillOpacity)
-                          : const Color(0xFF7653D1),
-                      isDark
-                          ? const Color(0xFF5DE1FF).withOpacity(fillOpacity * 0.96)
-                          : const Color(0xFF3269B5),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -826,139 +603,3 @@ int _progressForBadge(_BadgeDef badge, _BadgeProgressData data) {
       return 0;
   }
 }
-
-BoxDecoration _milestonesGlassDecoration(
-  ColorScheme scheme, {
-  Color tint = const Color(0xFF34D5FF),
-  double radius = 16,
-  double tintOpacity = 0.1,
-  double surfaceOpacity = 1.0,
-}) {
-  final base = Color.alphaBlend(
-    Colors.white.withOpacity(0.02),
-    (scheme.brightness == Brightness.dark
-            ? const Color(0xFF0E1523)
-            : scheme.surface)
-        .withOpacity(surfaceOpacity),
-  );
-  return BoxDecoration(
-    borderRadius: BorderRadius.circular(radius),
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color.alphaBlend(tint.withOpacity(tintOpacity * 0.72), base),
-        Color.alphaBlend(const Color(0xFF8B7CFF).withOpacity(0.045), base),
-        Color.alphaBlend(
-          (scheme.brightness == Brightness.dark
-                  ? const Color(0xFF101726)
-                  : scheme.primary)
-              .withOpacity(scheme.brightness == Brightness.dark ? 0.18 : 0.02),
-          base,
-        ),
-      ],
-      stops: const [0.0, 0.52, 1.0],
-    ),
-    border: Border.all(
-      color: scheme.brightness == Brightness.dark
-          ? Colors.white.withOpacity(0.05)
-          : scheme.outline.withOpacity(0.3),
-    ),
-    boxShadow: [
-      BoxShadow(
-        color: Colors.black.withOpacity(
-          scheme.brightness == Brightness.dark ? 0.16 : 0.06,
-        ),
-        blurRadius: 18,
-        spreadRadius: -6,
-        offset: const Offset(0, 10),
-      ),
-    ],
-  );
-}
-
-class _MilestonesTopIconButton extends StatelessWidget {
-  const _MilestonesTopIconButton({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(15),
-      child: SizedBox(
-        width: 40,
-        height: 40,
-        child: Icon(icon, color: scheme.onSurface.withOpacity(0.92), size: 18),
-      ),
-    );
-  }
-}
-
-class _MilestonesAmbientBackground extends StatelessWidget {
-  const _MilestonesAmbientBackground({required this.scheme});
-
-  final ColorScheme scheme;
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: scheme.brightness == Brightness.dark
-          ? const Color(0xFF0B0F1A)
-          : scheme.background,
-      child: const Stack(
-        children: [
-          Positioned(
-            top: -120,
-            left: -90,
-            child: _MilestonesBlurGlow(
-              size: 260,
-              color: Color.fromRGBO(120, 90, 255, 0.18),
-            ),
-          ),
-          Positioned(
-            right: -110,
-            bottom: -120,
-            child: _MilestonesBlurGlow(
-              size: 280,
-              color: Color.fromRGBO(0, 220, 255, 0.1),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MilestonesBlurGlow extends StatelessWidget {
-  const _MilestonesBlurGlow({required this.size, required this.color});
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return ImageFiltered(
-      imageFilter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [color, Colors.transparent],
-            stops: const [0.0, 1.0],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-
-
-

@@ -5,6 +5,8 @@ import '../app_strings.dart';
 import '../models/onboarding_goal.dart';
 import '../services/task_repository.dart';
 import '../widgets/sparkio_logo.dart';
+import '../theme/home_card_style.dart';
+import '../widgets/spark_ui.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.onFinished});
@@ -86,12 +88,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ).isNotEmpty;
 
   Future<void> _finish({bool skipName = false}) async {
-    if (_finishing || _advancing || _selectedGoal == null ||
-        _currentPage != 1 || (!skipName && !_hasValidName)) {
+    if (_finishing ||
+        _advancing ||
+        _selectedGoal == null ||
+        _currentPage != 1 ||
+        (!skipName && !_hasValidName)) {
       return;
     }
     final nameToSave = skipName
-        ? 'Spark' : _nameForSaving(_nameController.text);
+        ? 'Spark'
+        : _nameForSaving(_nameController.text);
     setState(() => _finishing = true);
     try {
       // Skipping uses the existing default; keep repository validation and
@@ -123,103 +129,92 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = scheme.brightness == Brightness.dark;
-
-    final topColor = isDark
-        ? const Color(0xFF0C1220)
-        : const Color(0xFFF3F5FA);
-
-    final bottomColor = isDark
-        ? scheme.background
-        : scheme.surface;
-
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      body: Stack(
-        children: [
-          // Gradient Base
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [topColor, bottomColor],
-                ),
-              ),
-            ),
-          ),
-          SafeArea(
-            child: Column(
-              children: [
-                // Top App Style Pill
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                  child: Row(
-                    children: [
-                      SizedBox.square(
-                        dimension: 48,
-                        child: _currentPage == 1
-                            ? IconButton(
-                                onPressed: _advancing || _finishing
-                                    ? null : _previousPage,
-                                tooltip: MaterialLocalizations.of(context)
-                                    .backButtonTooltip,
-                                icon: Icon(
-                                  Icons.arrow_back_rounded,
-                                  color: scheme.onSurface,
-                                ),
-                              )
-                            : null,
-                      ),
-                      Expanded(
-                        child: Center(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(999),
-                                color: scheme.surface.withOpacity(isDark ? 0.2 : 0.6),
-                                border: Border.all(color: scheme.outline.withOpacity(0.2)),
+      backgroundColor: SparkBackground.base(scheme),
+      body: SparkBackground(
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Top App Style Pill
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                child: Row(
+                  children: [
+                    SizedBox.square(
+                      dimension: 48,
+                      child: _currentPage == 1
+                          ? IconButton(
+                              onPressed: _advancing || _finishing
+                                  ? null
+                                  : _previousPage,
+                              tooltip: MaterialLocalizations.of(
+                                context,
+                              ).backButtonTooltip,
+                              icon: Icon(
+                                Icons.arrow_back_rounded,
+                                color: scheme.onSurface,
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const SparkioLogo(size: 24),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Sparkio',
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.5,
-                                      color: scheme.onSurfaceVariant.withOpacity(0.9),
-                                    ),
+                            )
+                          : null,
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              color: scheme.surface,
+                              border: Border.all(
+                                color: scheme.outline.withOpacity(0.55),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const SparkioLogo(size: 24),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Sparkio',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.5,
+                                    color: scheme.onSurface,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox.square(dimension: 48),
-                    ],
-                  ),
+                    ),
+                    const SizedBox.square(dimension: 48),
+                  ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 20, bottom: 12),
-                  child: Semantics(
-                    label: context.l10n.trf('Step {current} of {total}', {
-                      'current': _currentPage + 1,
-                      'total': 2,
-                    }),
-                    child: ExcludeSemantics(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: List.generate(2, (index) => AnimatedContainer(
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 20, bottom: 12),
+                child: Semantics(
+                  label: context.l10n.trf('Step {current} of {total}', {
+                    'current': _currentPage + 1,
+                    'total': 2,
+                  }),
+                  child: ExcludeSemantics(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(
+                        2,
+                        (index) => AnimatedContainer(
                           duration: Duration(
-                            milliseconds: MediaQuery.disableAnimationsOf(context)
-                                ? 0 : 200,
+                            milliseconds:
+                                MediaQuery.disableAnimationsOf(context)
+                                ? 0
+                                : 200,
                           ),
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           width: index == _currentPage ? 20 : 6,
@@ -230,52 +225,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                 ? scheme.primary
                                 : scheme.onSurfaceVariant.withOpacity(0.3),
                           ),
-                        )),
+                        ),
                       ),
                     ),
                   ),
                 ),
-                Expanded(
-                  child: PageView(
-                    controller: _pageController,
-                    onPageChanged: (page) => setState(() => _currentPage = page),
-                    physics: const NeverScrollableScrollPhysics(), // Only manual transitions
-                    children: [
-                      _buildGoalSelectionPage(theme, scheme),
-                      _buildNameInputPage(theme, scheme),
-                    ],
-                  ),
+              ),
+              Expanded(
+                child: PageView(
+                  controller: _pageController,
+                  onPageChanged: (page) => setState(() => _currentPage = page),
+                  physics:
+                      const NeverScrollableScrollPhysics(), // Only manual transitions
+                  children: [
+                    _buildGoalSelectionPage(theme, scheme),
+                    _buildNameInputPage(theme, scheme),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  ButtonStyle _primaryButtonStyle(ThemeData theme, ColorScheme scheme) =>
-      FilledButton.styleFrom(
-        backgroundColor: Color.alphaBlend(
-          Colors.black.withOpacity(0.12), scheme.primary,
-        ),
-        foregroundColor: scheme.onPrimary,
-        disabledBackgroundColor: Color.alphaBlend(
-          scheme.primary.withOpacity(
-            scheme.brightness == Brightness.dark ? 0.18 : 0.12,
-          ),
-          scheme.surface,
-        ),
-        disabledForegroundColor: Color.lerp(
-          scheme.onSurfaceVariant, scheme.onSurface, 0.25,
-        ),
-        minimumSize: const Size(0, 56),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        textStyle: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      );
+  static final _primaryButtonStyle = FilledButton.styleFrom(
+    minimumSize: const Size(0, 56),
+  );
 
   /// STEP 1: Goal Selection
   Widget _buildGoalSelectionPage(ThemeData theme, ColorScheme scheme) {
@@ -311,7 +288,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: (constraints.maxHeight - 32)
-                      .clamp(0.0, double.infinity).toDouble(),
+                      .clamp(0.0, double.infinity)
+                      .toDouble(),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -321,7 +299,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     Text(
                       l10n.onboardingGoalTitle,
                       style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
                         color: scheme.onSurface,
                         height: 1.2,
                       ),
@@ -335,7 +314,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         height: 1.5,
                         fontWeight: FontWeight.w400,
                         color: Color.lerp(
-                          scheme.onSurfaceVariant, scheme.onSurface, 0.15,
+                          scheme.onSurfaceVariant,
+                          scheme.onSurface,
+                          0.15,
                         ),
                       ),
                       textAlign: TextAlign.center,
@@ -364,7 +345,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             onPressed: _selectedGoal != null && !_advancing && !_finishing
                 ? _nextPage
                 : null,
-            style: _primaryButtonStyle(theme, scheme),
+            style: _primaryButtonStyle,
             child: Text(l10n.onboardingContinue),
           ),
         ),
@@ -390,7 +371,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final duration = Duration(
       milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 200,
     );
-    final radius = BorderRadius.circular(18);
+    const radius = HomeCardStyle.borderRadius;
     return Semantics(
       button: true,
       selected: selected,
@@ -399,18 +380,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: AnimatedContainer(
         duration: duration,
         constraints: const BoxConstraints(minHeight: 88),
-        decoration: BoxDecoration(
-          color: selected
-              ? Color.alphaBlend(
-                  scheme.primary.withOpacity(
-                    scheme.brightness == Brightness.dark ? 0.18 : 0.10,
-                  ),
-                  scheme.surface,
-                )
-              : scheme.surface,
-          borderRadius: radius,
+        decoration: HomeCardStyle.decoration(scheme).copyWith(
           border: Border.all(
-            color: selected ? brandInk : scheme.outline,
+            color: selected ? brandInk : scheme.outline.withOpacity(0.55),
             width: 1.5,
           ),
         ),
@@ -425,15 +397,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               padding: const EdgeInsets.all(16),
               child: Row(
                 children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withOpacity(selected ? 0.14 : 0.07),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Icon(icon, size: 22, color: brandInk),
-                  ),
+                  SparkIconTile(icon: icon),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -444,7 +408,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           title,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                             color: scheme.onSurface,
                           ),
                         ),
@@ -491,7 +455,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       scheme.brightness == Brightness.dark ? 0.3 : 0.2,
     )!;
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: HomeCardStyle.innerBorderRadius,
       borderSide: BorderSide(color: scheme.outline, width: 1.25),
     );
     final counterInset = MediaQuery.textScalerOf(context).scale(11) * 3.5 + 16;
@@ -505,7 +469,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: (constraints.maxHeight - 32)
-                      .clamp(0.0, double.infinity).toDouble(),
+                      .clamp(0.0, double.infinity)
+                      .toDouble(),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -514,19 +479,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   children: [
                     ExcludeSemantics(
                       child: Center(
-                        child: Container(
-                          width: 52,
-                          height: 52,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: scheme.primary.withOpacity(0.08),
-                          ),
-                          child: Icon(
-                            Icons.auto_awesome_rounded,
-                            size: 28,
-                            color: brandInk,
-                          ),
+                        child: const SparkIconTile(
+                          icon: Icons.auto_awesome_rounded,
+                          size: 56,
                         ),
                       ),
                     ),
@@ -534,7 +489,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     Text(
                       l10n.onboardingNameTitle,
                       style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
                         color: scheme.onSurface,
                         height: 1.2,
                       ),
@@ -560,11 +516,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           textCapitalization: TextCapitalization.words,
                           textInputAction: TextInputAction.done,
                           maxLength: 24,
-                          buildCounter: (context, {
-                            required currentLength,
-                            required isFocused,
-                            maxLength,
-                          }) => null,
+                          buildCounter:
+                              (
+                                context, {
+                                required currentLength,
+                                required isFocused,
+                                maxLength,
+                              }) => null,
                           maxLengthEnforcement:
                               MaxLengthEnforcement.truncateAfterCompositionEnds,
                           onSubmitted: (_) => _finish(),
@@ -585,16 +543,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             ),
                             filled: true,
                             fillColor: Color.alphaBlend(
-                              scheme.primary.withOpacity(0.025), scheme.surface,
+                              scheme.primary.withOpacity(0.025),
+                              scheme.surface,
                             ),
                             contentPadding: EdgeInsetsDirectional.fromSTEB(
-                              16, 16, counterInset, 16,
+                              16,
+                              16,
+                              counterInset,
+                              16,
                             ),
                             border: border,
                             enabledBorder: border,
                             disabledBorder: border,
                             focusedBorder: border.copyWith(
-                              borderSide: BorderSide(color: brandInk, width: 1.75),
+                              borderSide: BorderSide(
+                                color: brandInk,
+                                width: 1.75,
+                              ),
                             ),
                           ),
                         ),
@@ -656,7 +621,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   const SizedBox(height: 4),
                   FilledButton(
                     onPressed: !busy && hasName ? () => _finish() : null,
-                    style: _primaryButtonStyle(theme, scheme),
+                    style: _primaryButtonStyle,
                     child: _finishing
                         ? SizedBox(
                             width: 24,

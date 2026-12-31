@@ -55,9 +55,9 @@ class LevelUnlocks {
     ];
     for (final item in checks) {
       if (currentLevel < item.$1) {
-        return 'Level ${item.$1} unlocks ${item.$2}';
+        return unlockedAtLabel(level: item.$1, featureName: item.$2);
       }
     }
-    return 'All core unlocks active';
+    return LocaleService.instance.tr('All core unlocks active');
   }
 }

@@ -3,6 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../app_strings.dart';
+import '../theme/home_card_style.dart';
+import '../theme/task_category_style.dart';
+import 'spark_ui.dart';
 
 class DailyMoodSheet extends StatefulWidget {
   const DailyMoodSheet({
@@ -40,7 +43,6 @@ class _DailyMoodSheetState extends State<DailyMoodSheet> {
     final media = MediaQuery.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = scheme.brightness == Brightness.dark;
     final maxSheetHeight = min(
       media.size.height * 0.78,
       media.size.height - media.padding.top - 44,
@@ -50,8 +52,8 @@ class _DailyMoodSheetState extends State<DailyMoodSheet> {
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxSheetHeight),
       child: Material(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(28),
+        color: HomeCardStyle.sheet(scheme).color,
+        borderRadius: HomeCardStyle.heroBorderRadius,
         clipBehavior: Clip.antiAlias,
         child: SafeArea(
           top: false,
@@ -64,10 +66,10 @@ class _DailyMoodSheetState extends State<DailyMoodSheet> {
                   alignment: Alignment.center,
                   children: [
                     Container(
-                      width: 36,
+                      width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: scheme.outline,
+                        color: scheme.onSurface.withOpacity(0.18),
                         borderRadius: BorderRadius.circular(999),
                       ),
                     ),
@@ -78,7 +80,7 @@ class _DailyMoodSheetState extends State<DailyMoodSheet> {
                         child: IconButton(
                           onPressed: widget.onSkip,
                           icon: const Icon(Icons.close_rounded),
-                          color: scheme.onSurfaceVariant,
+                          color: HomeCardStyle.secondaryForeground(scheme),
                           tooltip: l10n.tr('Close'),
                         ),
                       ),
@@ -101,58 +103,46 @@ class _DailyMoodSheetState extends State<DailyMoodSheet> {
                         l10n.tr("Let's reset your day."),
                         style: theme.textTheme.titleLarge?.copyWith(
                           color: scheme.onSurface,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                           height: 1.2,
                           letterSpacing: -0.3,
                         ),
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        l10n.tr(
-                          "Pick what you need. We'll handle the rest.",
-                        ),
+                        l10n.tr("Pick what you need. We'll handle the rest."),
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                          color: HomeCardStyle.secondaryForeground(scheme),
                           height: 1.45,
                         ),
                       ),
-                      const SizedBox(height: 32),
+                      const SizedBox(height: 24),
                       _MoodOption(
                         title: l10n.tr('Feeling stressed'),
-                        subtitle: l10n.tr(
-                          'Slow down. 2 minutes is enough.',
-                        ),
+                        subtitle: l10n.tr('Slow down. 2 minutes is enough.'),
                         outcome: l10n.tr('2-minute breathing reset'),
                         iconAsset: 'assets/in_app_icons/feeling_stressed.png',
-                        accent: isDark
-                            ? const Color(0xFF90CDBB)
-                            : const Color(0xFF386E60),
+                        accent: TaskCategoryStyle.tone(scheme, 'calm'),
                         isFeatured: _featuredMood == 'stressed',
                         onTap: () => widget.onSelect('stressed'),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
                       _MoodOption(
                         title: l10n.tr('Low energy'),
-                        subtitle: l10n.tr(
-                          "Let's wake your brain up.",
-                        ),
+                        subtitle: l10n.tr("Let's wake your brain up."),
                         outcome: l10n.tr('2-minute energy reset'),
                         iconAsset: 'assets/in_app_icons/low_battery.png',
-                        accent: isDark
-                            ? const Color(0xFFD9B47C)
-                            : const Color(0xFF895F2F),
+                        accent: TaskCategoryStyle.tone(scheme, 'body'),
                         isFeatured: _featuredMood == 'low_energy',
                         onTap: () => widget.onSelect('low_energy'),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
                       _MoodOption(
                         title: l10n.tr('Need focus'),
                         subtitle: l10n.tr('One small win. Ready?'),
                         outcome: l10n.tr('2-minute focus reset'),
                         iconAsset: 'assets/in_app_icons/need_focus.png',
-                        accent: isDark
-                            ? const Color(0xFFB6A6E6)
-                            : const Color(0xFF69539C),
+                        accent: TaskCategoryStyle.tone(scheme, 'mind'),
                         isFeatured: _featuredMood == 'focus',
                         onTap: () => widget.onSelect('focus'),
                       ),
@@ -164,15 +154,7 @@ class _DailyMoodSheetState extends State<DailyMoodSheet> {
               // SafeArea also keeps the button clear of system navigation.
               Container(
                 width: double.infinity,
-                decoration: BoxDecoration(
-                  color: Color.alphaBlend(
-                    scheme.surfaceVariant.withOpacity(0.6),
-                    scheme.surface,
-                  ),
-                  border: Border(
-                    top: BorderSide(color: scheme.outline.withOpacity(0.8)),
-                  ),
-                ),
+                color: HomeCardStyle.sheet(scheme).color,
                 child: SafeArea(
                   top: false,
                   left: false,
@@ -188,20 +170,8 @@ class _DailyMoodSheetState extends State<DailyMoodSheet> {
                     child: OutlinedButton(
                       onPressed: widget.onSkip,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: scheme.onSurface,
-                        backgroundColor: scheme.surface,
                         minimumSize: const Size(0, 52),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 16,
-                        ),
-                        side: BorderSide(color: scheme.outline),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        textStyle: theme.textTheme.labelLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                        backgroundColor: scheme.surface,
                       ),
                       child: Text(
                         l10n.tr('Maybe later'),
@@ -286,14 +256,8 @@ class _MoodOptionState extends State<_MoodOption>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = scheme.brightness == Brightness.dark;
-    final cardColor = Color.alphaBlend(
-      widget.accent.withOpacity(isDark ? 0.07 : 0.035),
-      scheme.surface,
-    );
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(18),
-      side: BorderSide(color: scheme.outline.withOpacity(0.7)),
+    const shape = RoundedRectangleBorder(
+      borderRadius: HomeCardStyle.borderRadius,
     );
 
     return AnimatedBuilder(
@@ -304,92 +268,82 @@ class _MoodOptionState extends State<_MoodOption>
       },
       child: Semantics(
         button: true,
-        child: Material(
-          color: cardColor,
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: _handleTap,
-            onTapDown: _onTapDown,
-            onTapCancel: _onTapCancel,
-            mouseCursor: SystemMouseCursors.click,
-            customBorder: shape,
-            hoverColor: widget.accent.withOpacity(0.04),
-            focusColor: widget.accent.withOpacity(0.1),
-            splashColor: widget.accent.withOpacity(0.1),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 14,
-              ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final stackContent = constraints.maxWidth < 260 ||
-                      MediaQuery.textScalerOf(context).scale(16) >= 24;
-                  final icon = Container(
-                    width: 44,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: widget.accent.withOpacity(isDark ? 0.14 : 0.09),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Image.asset(
-                      widget.iconAsset,
-                      width: 28,
-                      height: 28,
-                      fit: BoxFit.contain,
-                      color: widget.accent,
-                      colorBlendMode: BlendMode.srcIn,
-                      filterQuality: FilterQuality.high,
-                      excludeFromSemantics: true,
-                    ),
-                  );
-                  final details = _buildDetails(context);
-                  final arrow = Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: scheme.onSurfaceVariant,
-                    textDirection: Directionality.of(context),
-                  );
-
-                  if (stackContent) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          height: 44,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              icon,
-                              Align(
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: arrow,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        details,
-                      ],
+        child: DecoratedBox(
+          decoration: HomeCardStyle.decoration(scheme),
+          child: Material(
+            color: Colors.transparent,
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _handleTap,
+              onTapDown: _onTapDown,
+              onTapCancel: _onTapCancel,
+              mouseCursor: SystemMouseCursors.click,
+              customBorder: shape,
+              hoverColor: widget.accent.withOpacity(0.04),
+              focusColor: widget.accent.withOpacity(0.1),
+              splashColor: widget.accent.withOpacity(0.1),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final stackContent =
+                        constraints.maxWidth < 260 ||
+                        MediaQuery.textScalerOf(context).scale(16) >= 24;
+                    final icon = SparkIconTile(
+                      asset: widget.iconAsset,
+                      tone: widget.accent,
+                      size: 44,
                     );
-                  }
+                    final details = _buildDetails(context);
+                    final arrow = Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: HomeCardStyle.secondaryForeground(scheme),
+                      textDirection: Directionality.of(context),
+                    );
 
-                  return ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 100),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        icon,
-                        const SizedBox(width: 12),
-                        Expanded(child: details),
-                        const SizedBox(width: 8),
-                        arrow,
-                      ],
-                    ),
-                  );
-                },
+                    if (stackContent) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            height: 44,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                icon,
+                                Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: arrow,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          details,
+                        ],
+                      );
+                    }
+
+                    return ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 100),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          icon,
+                          const SizedBox(width: 12),
+                          Expanded(child: details),
+                          const SizedBox(width: 8),
+                          arrow,
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -429,7 +383,7 @@ class _MoodOptionState extends State<_MoodOption>
         Text(
           widget.subtitle,
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
+            color: HomeCardStyle.secondaryForeground(scheme),
             height: 1.4,
           ),
         ),
@@ -450,7 +404,7 @@ class _MoodOptionState extends State<_MoodOption>
               child: Text(
                 widget.outcome,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                  color: HomeCardStyle.secondaryForeground(scheme),
                   fontWeight: FontWeight.w500,
                   height: 1.4,
                 ),

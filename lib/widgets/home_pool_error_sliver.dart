@@ -1,3 +1,4 @@
+import '../app_strings.dart';
 import 'package:flutter/material.dart';
 
 class HomePoolErrorSliver extends StatelessWidget {
@@ -44,7 +45,7 @@ class HomePoolErrorSliver extends StatelessWidget {
                       alignment: Alignment.centerLeft,
                       child: OutlinedButton(
                         onPressed: onRetry,
-                        child: const Text('Tekrar dene'),
+                        child: Text(context.l10n.tr('Try again')),
                       ),
                     ),
                   ],
