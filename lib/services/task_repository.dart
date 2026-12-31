@@ -56,8 +56,6 @@ class TaskRepository {
   static const _kLastCompletedCategory = 'last_completed_category_v1';
   static const _kLastCompletedAt = 'last_completed_at_v1';
   static const _kBadges = 'earned_badges_v1';
-  static const _kDailyMoodDate = 'daily_mood_date_v1';
-  static const _kDailyMoodValue = 'daily_mood_value_v1';
   static const _kActiveTimerTaskId = 'active_timer_task_id_v1';
   static const _kActiveTimerTaskTitle = 'active_timer_task_title_v1';
   static const _kActiveTimerEndAtMs = 'active_timer_end_at_ms_v1';
@@ -101,6 +99,7 @@ class TaskRepository {
   static const _kDailyMoodHistory_v2 = 'daily_mood_history_v2';
   static const _kSurvivalModeActiveDate = 'survival_mode_active_date_v1';
   static const _kSurvivalModeDeclinedDate = 'survival_mode_declined_date_v1';
+  static const _kEnergyBoost = 'energy_boost_v1';
 
   String? _lastPoolError;
   String? get lastPoolError => _lastPoolError;
@@ -792,6 +791,22 @@ class TaskRepository {
     if (!await sp.setString(_kSurvivalModeDeclinedDate, dateKey) ||
         !await sp.remove(_kSurvivalModeActiveDate)) {
       throw StateError('Could not save light day choice');
+    }
+  }
+
+  /// The extra task's assignment for [dateKey], '' if it was declined, or null
+  /// while undecided.
+  Future<String?> getEnergyBoost(String dateKey) async {
+    final sp = await SharedPreferences.getInstance();
+    final value = sp.getString(_kEnergyBoost);
+    if (value == null || !value.startsWith('$dateKey|')) return null;
+    return value.substring(dateKey.length + 1);
+  }
+
+  Future<void> saveEnergyBoost(String dateKey, {String assignmentId = ''}) async {
+    final sp = await SharedPreferences.getInstance();
+    if (!await sp.setString(_kEnergyBoost, '$dateKey|$assignmentId')) {
+      throw StateError('Could not save energy boost');
     }
   }
 
@@ -1708,22 +1723,6 @@ class TaskRepository {
       _kBadges,
     );
     return newlyAdded.toList();
-  }
-
-  Future<String?> getDailyMood(String dateKey) async {
-    final sp = await SharedPreferences.getInstance();
-    final savedDate = sp.getString(_kDailyMoodDate);
-    if (savedDate != dateKey) return null;
-    return sp.getString(_kDailyMoodValue);
-  }
-
-  Future<void> setDailyMood({
-    required String dateKey,
-    required String mood,
-  }) async {
-    final sp = await SharedPreferences.getInstance();
-    await sp.setString(_kDailyMoodDate, dateKey);
-    await sp.setString(_kDailyMoodValue, mood);
   }
 
   String currentWeekKey([DateTime? now]) {

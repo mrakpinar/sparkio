@@ -1170,6 +1170,36 @@ class AppLocalizations {
   }
 
   static const Map<String, Map<String, String>> _textMap = {
+    'You have energy today': {
+      'tr': 'Bugün enerjin yerinde',
+      'es': 'Hoy tienes energía',
+      'de': 'Du hast heute Energie',
+      'en': 'You have energy today',
+    },
+    'Want to add one more step? Your streak does not depend on it.': {
+      'tr': 'Bir adım daha ekleyelim mi? Serini etkilemez.',
+      'es': '¿Añadimos un paso más? No afecta a tu racha.',
+      'de': 'Noch einen Schritt dazu? Deine Serie hängt nicht davon ab.',
+      'en': 'Want to add one more step? Your streak does not depend on it.',
+    },
+    'I\'m good': {
+      'tr': 'Böyle iyi',
+      'es': 'Así está bien',
+      'de': 'Passt so',
+      'en': 'I\'m good',
+    },
+    'Add a step': {
+      'tr': 'Bir adım ekle',
+      'es': 'Añadir un paso',
+      'de': 'Ja, gern',
+      'en': 'Add a step',
+    },
+    'Added: {task}': {
+      'tr': 'Eklendi: {task}',
+      'es': 'Añadido: {task}',
+      'de': 'Hinzugefügt: {task}',
+      'en': 'Added: {task}',
+    },
     'Let\'s keep today light': {
       'tr': 'Bugün hafif geçelim',
       'es': 'Hoy vamos con calma',

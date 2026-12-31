@@ -48,6 +48,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     final evening = await _repo.getCoachEveningReviewDone(period.dayKey);
     final lastCompleted = await _repo.getLastCompletedTask();
     final lightDay = await _repo.getLightDayDate();
+    final energyBoost = await _repo.getEnergyBoost(period.dayKey);
     final declined = await _repo.getLightDayDeclinedDate();
     final day = DateTime.parse(period.dayKey);
     final yesterdayKey = _controller.todayKey(
@@ -88,6 +89,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
             ? _repo.localizeTaskTitleForCurrentLocale(lastCompleted!.title)
             : null;
         _yesterdayMood = yesterdayMood;
+        _energyBoost = energyBoost;
         _lightDayActive = lightDay == period.dayKey;
         _lightDayDeclined = declined == period.dayKey;
         _streakRescueTask = null;
@@ -152,7 +154,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
           currentStreak: _streak,
           allDoneAlreadyHandled: _allDoneShownKey == dateKey,
           clearInlineTimer: task.hasSameAssignment(_activeTimerTask),
-          dailyGoal: _lightDayActive ? _dailyGoal() : null,
+          dailyGoal: _streakGoal(),
         );
         _completionStartedAt = startedAt;
         try {
@@ -782,8 +784,19 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     return true;
   }
 
-  /// Completed tasks that finish today.
-  int _dailyGoal() =>
+  /// Completed tasks the streak needs today.
+  int _streakGoal() => _lightDayActive
+      ? _shownGoal()
+      : EnergyBoost.goalFor(
+          taskCount: _today.length,
+          hasBoost: _today.any(
+            (task) =>
+                task.assignmentId != null && task.assignmentId == _energyBoost,
+          ),
+        );
+
+  /// The goal on screen. It includes the extra task the user chose to add.
+  int _shownGoal() =>
       LightDay.goalFor(active: _lightDayActive, taskCount: _today.length);
 
   Future<void> _startLightDay(String? dayKey) => _saveLightDayChoice(
@@ -813,33 +826,87 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     required Future<void> Function(String dayKey) save,
     required bool active,
     required String event,
-  }) async {
-    if (_lightDaySaving || dayKey == null) return;
-    _updateState(() => _lightDaySaving = true);
+  }) => _runEnergyChoice(dayKey, (dayKey) async {
+    await save(dayKey);
+    if (!mounted) return;
+    _updateState(() {
+      _lightDayActive = active;
+      _lightDayDeclined = !active;
+    });
+    unawaited(_syncHomeWidgetSnapshot());
+    _trackEnergyChoice(event);
+  });
+
+  Future<void> _addEnergyBoost(String? dayKey) =>
+      _runEnergyChoice(dayKey, (dayKey) async {
+        final suggestion = await _resolveNextBestSparkSuggestion();
+        if (!mounted) return;
+        if (suggestion == null) {
+          _showSnack(_tr('No extra tasks available.'));
+          return;
+        }
+        final task = suggestion.task.newAssignment();
+        final updated = [..._today, task];
+        // Saved first: if adding the task then fails, an unknown assignment
+        // changes nothing, while an unmarked task would raise the streak goal.
+        await _repo.saveEnergyBoost(dayKey, assignmentId: task.assignmentId!);
+        await _repo.saveSelectedTasks(updated);
+        await _controller.updateLastSeen(dateKey: dayKey, tasks: [task]);
+        if (!mounted) return;
+        _updateState(() {
+          _energyBoost = task.assignmentId;
+          _today = updated;
+          _completed[task.id] = false;
+        });
+        await _repo.saveCompletedMap(_completed);
+        if (!mounted) return;
+        unawaited(_syncHomeWidgetSnapshot());
+        _showSnack(
+          _tr('Added: {task}', {
+            'task': _repo.localizeTaskTitleForCurrentLocale(
+              task.title,
+              category: task.category,
+              taskId: task.id,
+            ),
+          }),
+        );
+        _trackTaskCreated(task: task, source: 'energy_boost');
+        _trackEnergyChoice('energy_boost_added');
+      });
+
+  Future<void> _declineEnergyBoost(String? dayKey) =>
+      _runEnergyChoice(dayKey, (dayKey) async {
+        await _repo.saveEnergyBoost(dayKey);
+        if (!mounted) return;
+        _updateState(() => _energyBoost = '');
+        _trackEnergyChoice('energy_boost_declined');
+      });
+
+  void _trackEnergyChoice(String event) => _track(event, {
+    'mood': ?_checkedInMood,
+    'after_rough_yesterday':
+        _checkedInMood == null && (_yesterdayMood ?? 3) <= 2,
+    'task_count': _today.length,
+    'completed_today': _todayCompleted,
+  });
+
+  /// Runs one card's choice for [dayKey], ignoring taps while it is saved.
+  Future<void> _runEnergyChoice(
+    String? dayKey,
+    Future<void> Function(String dayKey) action,
+  ) async {
+    if (_energyChoiceSaving || dayKey == null) return;
+    _updateState(() => _energyChoiceSaving = true);
     try {
       await _calendar.runForDay(dayKey, (_) async {
-        if (!mounted) return;
-        await save(dayKey);
-        if (mounted && _calendar.loadedPeriod?.dayKey == dayKey) {
-          _updateState(() {
-            _lightDayActive = active;
-            _lightDayDeclined = !active;
-          });
-          unawaited(_syncHomeWidgetSnapshot());
-        }
-        _track(event, {
-          'mood': ?_checkedInMood,
-          'after_rough_yesterday': _checkedInMood == null,
-          'task_count': _today.length,
-          'completed_today': _todayCompleted,
-        });
+        if (mounted) await action(dayKey);
       });
     } catch (_) {
       if (mounted) {
         _showSnack(_tr('Could not save your choice. Please try again.'));
       }
     } finally {
-      if (mounted) _updateState(() => _lightDaySaving = false);
+      if (mounted) _updateState(() => _energyChoiceSaving = false);
     }
   }
 
@@ -874,6 +941,9 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     final yesterdayMood = moodHistory[yesterdayKey];
     final dailySparkHistory = await _repo.getDailyHistory(days: 7);
 
+    final energyBoost = await _repo.getEnergyBoost(
+      result.calendar.period.dayKey,
+    );
     final lightDayDate = await _repo.getLightDayDate();
     final lightDayDeclinedDate = await _repo.getLightDayDeclinedDate();
 
@@ -921,6 +991,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       _weeklyDone = weeklyDone;
       _activeChallenge = activeChallenge;
       _yesterdayMood = yesterdayMood;
+      _energyBoost = energyBoost;
       _lightDayActive = lightDayDate == result.calendar.period.dayKey;
       _lightDayDeclined = lightDayDeclinedDate == result.calendar.period.dayKey;
       _dismissedNudgesToday = dismissedNudges;
@@ -996,13 +1067,11 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       await _controller.showInterstitialOnLaunch();
     }());
 
-    // Ask once per day, on the first open, to tailor a task to the user's mood.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(() async {
         await _ensureProfileNamePrompt(forceIfMissing: true);
         await _prepareStreakRescuePlan();
         await _maybePromptWeeklyPlan();
-        await _maybePromptDailyMood();
       }());
     });
   }
@@ -1740,174 +1809,6 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     }
   }
 
-  List<String> _moodTargetCategories(String mood) {
-    switch (mood) {
-      case 'stressed':
-        return const ['calm', 'mind'];
-      case 'low_energy':
-        return const ['health', 'body'];
-      case 'focus':
-        return const ['mind', 'growth'];
-      default:
-        return const [];
-    }
-  }
-
-  Future<void> _maybePromptDailyMood() async {
-    if (!mounted || _loading || _dailyMoodPrompting) return;
-    if (_today.isEmpty) return;
-
-    final dateKey = _todayKey();
-    final existing = await _repo.getDailyMood(dateKey);
-    if (existing != null) return;
-
-    _updateState(() => _dailyMoodPrompting = true);
-    try {
-      final selected = await _showDailyMoodSheet();
-
-      if (!mounted) return;
-
-      // Don't keep re-prompting the user on the same day if they dismiss it.
-      if (selected == null) {
-        await _repo.setDailyMood(dateKey: dateKey, mood: 'skipped');
-        _track('daily_mood_selected', {'mood': 'skipped'});
-        return;
-      }
-
-      await _repo.setDailyMood(dateKey: dateKey, mood: selected);
-      _track('daily_mood_selected', {'mood': selected});
-      await _applyMoodToTodayTasks(selected);
-    } finally {
-      if (mounted) {
-        _updateState(() => _dailyMoodPrompting = false);
-      } else {
-        _dailyMoodPrompting = false;
-      }
-    }
-  }
-
-  Future<void> _openDailyMoodSheetDebug() async {
-    if (!mounted || _loading || _dailyMoodPrompting) return;
-    if (_today.isEmpty) return;
-
-    _updateState(() => _dailyMoodPrompting = true);
-    try {
-      final selected = await _showDailyMoodSheet();
-
-      if (!mounted || selected == null) return;
-      final dateKey = _todayKey();
-      await _repo.setDailyMood(dateKey: dateKey, mood: selected);
-      _track('daily_mood_selected_debug', {'mood': selected});
-      await _applyMoodToTodayTasks(selected);
-    } finally {
-      if (mounted) {
-        _updateState(() => _dailyMoodPrompting = false);
-      } else {
-        _dailyMoodPrompting = false;
-      }
-    }
-  }
-
-  Future<String?> _showDailyMoodSheet() {
-    return showGeneralDialog<String>(
-      context: context,
-      barrierLabel: 'Daily mood prompt',
-      barrierDismissible: true,
-      barrierColor: Colors.transparent,
-      transitionDuration: const Duration(milliseconds: 430),
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: DailyMoodSheet(
-                onSelect: (mood) => Navigator.of(dialogContext).pop(mood),
-                onSkip: () => Navigator.of(dialogContext).pop(),
-              ),
-            ),
-          ),
-        );
-      },
-      transitionBuilder: (dialogContext, animation, secondaryAnimation, child) {
-        final t = Curves.easeOutQuart.transform(animation.value);
-        final blurSigma = 14 * t;
-        final overlayOpacity = 0.16 + (0.4 * t);
-        final riseOffset = 34 * (1 - t);
-        final sheetScale = 0.985 + (0.015 * t);
-        return Material(
-          color: Colors.transparent,
-          child: Stack(
-            children: [
-              IgnorePointer(
-                child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(
-                    sigmaX: blurSigma,
-                    sigmaY: blurSigma,
-                  ),
-                  child: Container(
-                    color: Colors.black.withOpacity(overlayOpacity),
-                  ),
-                ),
-              ),
-              Transform.translate(
-                offset: Offset(0, riseOffset),
-                child: Transform.scale(scale: sheetScale, child: child),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _applyMoodToTodayTasks(String mood) async {
-    final targets = _moodTargetCategories(mood);
-    if (targets.isEmpty || _today.isEmpty) return;
-    final dateKey = _todayKey();
-
-    // If today already contains a matching category, keep the list stable.
-    if (_today.any((t) => targets.contains(t.category))) return;
-
-    final pool = await _repo.loadPool();
-    if (pool.isEmpty) return;
-
-    final todayIds = _today.map((t) => t.id).toSet();
-    final candidates = pool
-        .where(
-          (t) =>
-              targets.contains(t.category) &&
-              !todayIds.contains(t.id) &&
-              (_premiumActive || !t.premiumOnly),
-        )
-        .toList();
-    if (candidates.isEmpty) return;
-
-    final replaceIndex = _today.indexWhere(
-      (t) => _completed[t.id] != true && !t.isCustom,
-    );
-    final idx = replaceIndex >= 0
-        ? replaceIndex
-        : _today.indexWhere((t) => _completed[t.id] != true);
-    if (idx < 0) return;
-
-    candidates.shuffle(Random('$dateKey-$mood'.hashCode));
-    final chosen = candidates.first.newAssignment();
-
-    final updated = [..._today];
-    updated[idx] = chosen;
-
-    _updateState(() {
-      _today = updated;
-      _syncCompletedMap();
-    });
-
-    await _repo.saveSelectedTasks(updated);
-    await _repo.saveCompletedMap(_completed);
-    await _controller.updateLastSeen(dateKey: _todayKey(), tasks: [chosen]);
-  }
-
   Future<void> _maybePromptWeeklyPlan() async {
     if (!mounted || _loading) return;
     if (DateTime.now().weekday == DateTime.sunday) return;
@@ -2481,7 +2382,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
 
   Future<void> _syncHomeWidgetSnapshot() async {
     final done = _today.where((t) => _completed[t.id] == true).length;
-    final remainingTasks = max(_dailyGoal() - done, 0);
+    final remainingTasks = max(_shownGoal() - done, 0);
     final timerActive = _activeTimerTask != null;
     final timerRemaining = _activeTimerFinished
         ? 0
@@ -2736,7 +2637,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     final l10n = context.l10n;
     final overlay = Overlay.maybeOf(context);
     if (overlay == null) return;
-    final dailyGoal = max(max(_dailyGoal(), completedToday), 1);
+    final dailyGoal = max(max(_shownGoal(), completedToday), 1);
     final done = completedToday.clamp(0, dailyGoal);
     final activationMoment = done == 1;
     final hasSecondStepSuggestion =
@@ -3210,7 +3111,6 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       onOpenContact: _openContact,
       onOpenRateUs: () => _openRateApp(source: 'drawer'),
       onSendTestNotification: _sendTestNotification,
-      onOpenDailyMoodSheet: _openDailyMoodSheetDebug,
       onOpenChallenges: _openChallengeModeSheet,
       onOpenPremium: _openPremiumPerksSheet,
       selectedLocale: selectedLocale,
@@ -4150,7 +4050,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                             doneCount: _today
                                 .where((t) => _completed[t.id] == true)
                                 .length,
-                            totalCount: _dailyGoal(),
+                            totalCount: _shownGoal(),
                           ),
                         ),
                       ),
@@ -4818,7 +4718,9 @@ extension _HomeScreenStateMethods on _HomeScreenState {
   }) {
     if (!commit.allDoneHandled) return;
     feedback.add(() async {
-      final nextBestSuggestion = _lightDayActive
+      // Do not suggest yet another task while the extra one is still open.
+      final nextBestSuggestion =
+          _lightDayActive || _today.any((task) => _completed[task.id] != true)
           ? null
           : await _resolveNextBestSparkSuggestion();
       if (!_canShowCompletionFeedback(commit.dateKey)) return;

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sparkio/models/task.dart';
-import 'package:sparkio/services/light_day.dart';
+import 'package:sparkio/services/daily_energy.dart';
 import 'package:sparkio/services/task_completion_writer.dart';
 import 'package:sparkio/services/task_repository.dart';
 
@@ -114,6 +114,45 @@ void main() {
       );
       expect(last.streak, 7);
     });
+  });
+
+  test('a good mood offers one extra task, once', () {
+    bool offer(int? mood, {bool decided = false, bool light = false}) =>
+        EnergyBoost.shouldOffer(
+          todayMood: mood,
+          decided: decided,
+          lightDay: light,
+          taskCount: 3,
+        );
+    expect(offer(4), isTrue);
+    expect(offer(5), isTrue);
+    expect(offer(3), isFalse);
+    expect(offer(null), isFalse);
+    expect(offer(5, decided: true), isFalse);
+    expect(offer(5, light: true), isFalse);
+  });
+
+  test('the extra task does not raise what the streak needs', () async {
+    expect(EnergyBoost.goalFor(taskCount: 4, hasBoost: true), 3);
+    expect(EnergyBoost.goalFor(taskCount: 3, hasBoost: false), 3);
+    SharedPreferences.setMockInitialValues({
+      'streak_count_v1': 6,
+      'last_completed_date_v1': '2027-01-14',
+    });
+    // Two planned tasks and one extra.
+    final commit = await _complete('b', done: {'a'}, dailyGoal: 2, streak: 6);
+    expect(commit.streak, 7);
+  });
+
+  test('the extra task choice belongs to its day', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = TaskRepository();
+    expect(await repo.getEnergyBoost(_day), isNull);
+    await repo.saveEnergyBoost(_day);
+    expect(await repo.getEnergyBoost(_day), '');
+    await repo.saveEnergyBoost(_day, assignmentId: 'as_x');
+    expect(await repo.getEnergyBoost(_day), 'as_x');
+    expect(await repo.getEnergyBoost('2027-01-16'), isNull);
   });
 
   test('going back to normal clears the light day and is remembered', () async {

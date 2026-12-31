@@ -39,7 +39,6 @@ class ModernDrawer extends StatefulWidget {
     required this.onOpenContact,
     required this.onOpenRateUs,
     required this.onSendTestNotification,
-    required this.onOpenDailyMoodSheet,
     required this.onOpenWeeklyPlan,
     required this.onOpenChallenges,
     required this.onOpenPremium,
@@ -75,7 +74,6 @@ class ModernDrawer extends StatefulWidget {
   final VoidCallback onOpenContact;
   final Future<void> Function() onOpenRateUs;
   final Future<void> Function() onSendTestNotification;
-  final Future<void> Function() onOpenDailyMoodSheet;
   final VoidCallback onOpenWeeklyPlan;
   final Future<void> Function() onOpenChallenges;
   final Future<void> Function() onOpenPremium;
@@ -281,13 +279,6 @@ class _ModernDrawerState extends State<ModernDrawer>
               title: 'Send test reminder (1 min)',
               subtitle: 'Debug only',
               onTap: () => runAsyncMenuAction(widget.onSendTestNotification),
-            ),
-            _DrawerRow(
-              icon: Icons.psychology_rounded,
-              iconColor: brand,
-              title: 'Open daily mood sheet',
-              subtitle: 'Debug only',
-              onTap: () => runAsyncMenuAction(widget.onOpenDailyMoodSheet),
             ),
           ],
         ),

@@ -50,9 +50,8 @@ import '../widgets/banner_ad_bar.dart';
 import '../widgets/streak_share_card.dart';
 import '../widgets/home_badge_unlock_overlay.dart';
 import '../widgets/home_skeleton.dart';
-import '../widgets/daily_mood_sheet.dart';
-import '../widgets/light_day_card.dart';
-import '../services/light_day.dart';
+import '../widgets/daily_energy_cards.dart';
+import '../services/daily_energy.dart';
 import '../widgets/spark_particles_background.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_personalization_sliver.dart';
@@ -127,13 +126,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         },
       );
   bool _refreshing = false;
-  bool _dailyMoodPrompting = false;
   int? _checkedInMood;
   bool _moodCheckInSaving = false;
   int? _yesterdayMood;
   bool _lightDayActive = false;
   bool _lightDayDeclined = false;
-  bool _lightDaySaving = false;
+  bool _energyChoiceSaving = false;
+
+  /// The extra task's assignment, '' if declined, null while undecided.
+  String? _energyBoost;
   static const int _maxRefreshPerDay = 2;
   static const int _maxSkipsPerDay = 2;
   bool _rewardBusy = false;
@@ -470,7 +471,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final weeklyDoneTotal = _weeklyDoneTotal();
     final weeklyTargetTotal = _weeklyTargetTotal();
     final remainingCount = _today.where((t) => _completed[t.id] != true).length;
-    final dayGoal = _dailyGoal();
+    final dayGoal = _shownGoal();
     int byShortDuration(Task a, Task b) {
       final durationCompare = a.totalDurationSeconds.compareTo(
         b.totalDurationSeconds,
@@ -747,7 +748,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       SliverToBoxAdapter(
                         child: LightDayActiveCard(
                           goalMet: doneCount >= dayGoal,
-                          onRevert: _lightDaySaving || !_calendar.isCurrent
+                          onRevert: _energyChoiceSaving || !_calendar.isCurrent
                               ? null
                               : () => unawaited(_endLightDay(shownDayKey)),
                         ),
@@ -764,12 +765,30 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         child: LightDayOfferCard(
                           afterRoughYesterday: _checkedInMood == null,
                           hasStreak: _streak > 0,
-                          onAccept: _lightDaySaving || !_calendar.isCurrent
+                          onAccept: _energyChoiceSaving || !_calendar.isCurrent
                               ? null
                               : () => unawaited(_startLightDay(shownDayKey)),
-                          onDecline: _lightDaySaving || !_calendar.isCurrent
+                          onDecline: _energyChoiceSaving || !_calendar.isCurrent
                               ? null
                               : () => unawaited(_declineLightDay(shownDayKey)),
+                        ),
+                      ),
+                    if (EnergyBoost.shouldOffer(
+                      todayMood: _checkedInMood,
+                      decided: _energyBoost != null,
+                      lightDay: _lightDayActive,
+                      taskCount: _today.length,
+                    ))
+                      SliverToBoxAdapter(
+                        child: EnergyBoostCard(
+                          onAccept: _energyChoiceSaving || !_calendar.isCurrent
+                              ? null
+                              : () => unawaited(_addEnergyBoost(shownDayKey)),
+                          onDecline: _energyChoiceSaving || !_calendar.isCurrent
+                              ? null
+                              : () => unawaited(
+                                  _declineEnergyBoost(shownDayKey),
+                                ),
                         ),
                       ),
                     if (allDone)
@@ -893,7 +912,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         HomeDebugTimerSliver(
                           onPressed: _sendTaskTimerTest,
                           onAddThreeTasks: _debugAddThreeTasks,
-                          onOpenDailyMood: _openDailyMoodSheetDebug,
                           instantEnabled: _debugInstantComplete,
                           onToggleInstant: (v) =>
                               _updateState(() => _debugInstantComplete = v),
