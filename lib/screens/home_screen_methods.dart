@@ -47,8 +47,8 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     final morning = await _repo.getCoachMorningIntention(period.dayKey);
     final evening = await _repo.getCoachEveningReviewDone(period.dayKey);
     final lastCompleted = await _repo.getLastCompletedTask();
-    final survival = await _repo.getSurvivalModeActiveDate();
-    final declined = await _repo.getSurvivalModeDeclinedDate();
+    final lightDay = await _repo.getLightDayDate();
+    final declined = await _repo.getLightDayDeclinedDate();
     final day = DateTime.parse(period.dayKey);
     final yesterdayKey = _controller.todayKey(
       DateTime(day.year, day.month, day.day - 1),
@@ -87,11 +87,9 @@ extension _HomeScreenStateMethods on _HomeScreenState {
         _lastCompletedTaskTitle = lastCompleted?.dateKey == period.dayKey
             ? _repo.localizeTaskTitleForCurrentLocale(lastCompleted!.title)
             : null;
-        _survivalModeActive = survival == period.dayKey;
-        _showSurvivalPrompt =
-            !_survivalModeActive &&
-            declined != period.dayKey &&
-            (yesterdayMood == 1 || yesterdayMood == 2);
+        _yesterdayMood = yesterdayMood;
+        _lightDayActive = lightDay == period.dayKey;
+        _lightDayDeclined = declined == period.dayKey;
         _streakRescueTask = null;
         _streakRescueMissedDays = 0;
         _allDoneShownKey = null;
@@ -115,7 +113,6 @@ extension _HomeScreenStateMethods on _HomeScreenState {
           ),
         );
       }
-      unawaited(_updateAmbientAudio());
       unawaited(_syncHomeWidgetSnapshot());
     };
   }
@@ -155,6 +152,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
           currentStreak: _streak,
           allDoneAlreadyHandled: _allDoneShownKey == dateKey,
           clearInlineTimer: task.hasSameAssignment(_activeTimerTask),
+          dailyGoal: _lightDayActive ? _dailyGoal() : null,
         );
         _completionStartedAt = startedAt;
         try {
@@ -784,52 +782,65 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     return true;
   }
 
-  Future<void> _updateAmbientAudio() async {
-    if (_survivalModeActive) {
-      try {
-        if (_ambientPlayer == null) {
-          _ambientPlayer = AudioPlayer();
-          await _ambientPlayer?.setAsset('assets/audio/rain.mp3');
-          await _ambientPlayer?.setLoopMode(LoopMode.one);
-          await _ambientPlayer?.setVolume(0.4);
+  /// Completed tasks that finish today.
+  int _dailyGoal() =>
+      LightDay.goalFor(active: _lightDayActive, taskCount: _today.length);
+
+  Future<void> _startLightDay(String? dayKey) => _saveLightDayChoice(
+    dayKey,
+    save: _repo.setLightDayDate,
+    active: true,
+    event: 'light_day_started',
+  );
+
+  Future<void> _declineLightDay(String? dayKey) => _saveLightDayChoice(
+    dayKey,
+    save: _repo.declineLightDay,
+    active: false,
+    event: 'light_day_declined',
+  );
+
+  /// Also counts as declining, so the offer does not come straight back.
+  Future<void> _endLightDay(String? dayKey) => _saveLightDayChoice(
+    dayKey,
+    save: _repo.declineLightDay,
+    active: false,
+    event: 'light_day_ended',
+  );
+
+  Future<void> _saveLightDayChoice(
+    String? dayKey, {
+    required Future<void> Function(String dayKey) save,
+    required bool active,
+    required String event,
+  }) async {
+    if (_lightDaySaving || dayKey == null) return;
+    _updateState(() => _lightDaySaving = true);
+    try {
+      await _calendar.runForDay(dayKey, (_) async {
+        if (!mounted) return;
+        await save(dayKey);
+        if (mounted && _calendar.loadedPeriod?.dayKey == dayKey) {
+          _updateState(() {
+            _lightDayActive = active;
+            _lightDayDeclined = !active;
+          });
+          unawaited(_syncHomeWidgetSnapshot());
         }
-        _ambientPlayer?.play();
-      } catch (_) {}
-    } else {
-      await _ambientPlayer?.stop();
+        _track(event, {
+          'mood': ?_checkedInMood,
+          'after_rough_yesterday': _checkedInMood == null,
+          'task_count': _today.length,
+          'completed_today': _todayCompleted,
+        });
+      });
+    } catch (_) {
+      if (mounted) {
+        _showSnack(_tr('Could not save your choice. Please try again.'));
+      }
+    } finally {
+      if (mounted) _updateState(() => _lightDaySaving = false);
     }
-  }
-
-  Future<void> _activateSurvivalMode() async {
-    final todayKey = _todayKey();
-    await _repo.setSurvivalModeActiveDate(todayKey);
-
-    final sorted = List<Task>.from(
-      _today,
-    )..sort((a, b) => a.totalDurationSeconds.compareTo(b.totalDurationSeconds));
-    final filtered = sorted.take(2).toList();
-
-    await _repo.saveSelectedTasks(filtered);
-    _track('survival_mode_activated', {'original_count': _today.length});
-
-    if (!mounted) return;
-    _updateState(() {
-      _survivalModeActive = true;
-      _showSurvivalPrompt = false;
-      _today = filtered;
-    });
-    unawaited(_updateAmbientAudio());
-  }
-
-  Future<void> _declineSurvivalMode() async {
-    final todayKey = _todayKey();
-    await _repo.setSurvivalModeDeclinedDate(todayKey);
-    _track('survival_mode_declined');
-
-    if (!mounted) return;
-    _updateState(() {
-      _showSurvivalPrompt = false;
-    });
   }
 
   Future<void> _bootstrap() async {
@@ -855,7 +866,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     );
     final weeklyReviewShownWeek = await _repo.getWeeklyReviewShownWeek() ?? '';
 
-    // Survival Mode Checks
+    // Light day
     final now = DateTime.now();
     final yesterdayDate = DateTime(now.year, now.month, now.day - 1);
     final yesterdayKey = DateFormat('yyyy-MM-dd').format(yesterdayDate);
@@ -863,14 +874,8 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     final yesterdayMood = moodHistory[yesterdayKey];
     final dailySparkHistory = await _repo.getDailyHistory(days: 7);
 
-    final survivalDate = await _repo.getSurvivalModeActiveDate();
-    final survivalDeclinedDate = await _repo.getSurvivalModeDeclinedDate();
-
-    final isSurvivalActive = survivalDate == _todayKey();
-    final showSurvivalPrompt =
-        !isSurvivalActive &&
-        survivalDeclinedDate != _todayKey() &&
-        (yesterdayMood == 1 || yesterdayMood == 2);
+    final lightDayDate = await _repo.getLightDayDate();
+    final lightDayDeclinedDate = await _repo.getLightDayDeclinedDate();
 
     final lastCompletedTask = await _repo.getLastCompletedTask();
     final earnedBadgesCount = (await _repo.getEarnedBadges()).length;
@@ -915,8 +920,9 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       _weeklyTargets = weeklyTargets;
       _weeklyDone = weeklyDone;
       _activeChallenge = activeChallenge;
-      _survivalModeActive = isSurvivalActive;
-      _showSurvivalPrompt = showSurvivalPrompt;
+      _yesterdayMood = yesterdayMood;
+      _lightDayActive = lightDayDate == result.calendar.period.dayKey;
+      _lightDayDeclined = lightDayDeclinedDate == result.calendar.period.dayKey;
       _dismissedNudgesToday = dismissedNudges;
       _coachMorningIntentionToday = coachMorningIntention;
       _coachEveningReviewDoneToday = coachEveningReviewDone;
@@ -931,7 +937,6 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     _calendar.start(result.calendar.period);
     await _calendar.check();
     _startFocusResumeTicker();
-    unawaited(_updateAmbientAudio());
     await _restoreActiveTimerIfNeeded();
     unawaited(_syncHomeWidgetSnapshot());
     _track('home_bootstrap_done', {
@@ -2475,7 +2480,8 @@ extension _HomeScreenStateMethods on _HomeScreenState {
   }
 
   Future<void> _syncHomeWidgetSnapshot() async {
-    final remainingTasks = _today.where((t) => _completed[t.id] != true).length;
+    final done = _today.where((t) => _completed[t.id] == true).length;
+    final remainingTasks = max(_dailyGoal() - done, 0);
     final timerActive = _activeTimerTask != null;
     final timerRemaining = _activeTimerFinished
         ? 0
@@ -2730,7 +2736,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     final l10n = context.l10n;
     final overlay = Overlay.maybeOf(context);
     if (overlay == null) return;
-    final dailyGoal = max(max(_today.length, completedToday), 1);
+    final dailyGoal = max(max(_dailyGoal(), completedToday), 1);
     final done = completedToday.clamp(0, dailyGoal);
     final activationMoment = done == 1;
     final hasSecondStepSuggestion =
@@ -4144,7 +4150,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                             doneCount: _today
                                 .where((t) => _completed[t.id] == true)
                                 .length,
-                            totalCount: _today.length,
+                            totalCount: _dailyGoal(),
                           ),
                         ),
                       ),
@@ -4812,7 +4818,9 @@ extension _HomeScreenStateMethods on _HomeScreenState {
   }) {
     if (!commit.allDoneHandled) return;
     feedback.add(() async {
-      final nextBestSuggestion = await _resolveNextBestSparkSuggestion();
+      final nextBestSuggestion = _lightDayActive
+          ? null
+          : await _resolveNextBestSparkSuggestion();
       if (!_canShowCompletionFeedback(commit.dateKey)) return;
       await _showAllDoneCelebration(nextBestSuggestion: nextBestSuggestion);
     });
@@ -5263,9 +5271,10 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     final remainingActionCount = _today
         .where((item) => _completed[item.id] != true)
         .length;
-    final secondStepSuggestion = _nextMicroStepSuggestion(
-      completedTaskId: task.id,
-    );
+    // Enough for a light day: do not ask for a second task.
+    final secondStepSuggestion = _lightDayActive
+        ? null
+        : _nextMicroStepSuggestion(completedTaskId: task.id);
     final completionChainId =
         '${DateTime.now().millisecondsSinceEpoch}_${task.id}';
     if (mounted) {

@@ -1170,6 +1170,60 @@ class AppLocalizations {
   }
 
   static const Map<String, Map<String, String>> _textMap = {
+    'Let\'s keep today light': {
+      'tr': 'Bugün hafif geçelim',
+      'es': 'Hoy vamos con calma',
+      'de': 'Heute lassen wir es ruhig angehen',
+      'en': 'Let\'s keep today light',
+    },
+    'One task keeps your streak today. The rest is optional.': {
+      'tr': 'Bugün 1 görev serini korur. Gerisi isteğe bağlı.',
+      'es': 'Hoy 1 tarea mantiene tu racha. El resto es opcional.',
+      'de': 'Heute hält 1 Aufgabe deine Serie. Der Rest ist freiwillig.',
+      'en': 'One task keeps your streak today. The rest is optional.',
+    },
+    'One task is enough today. The rest is optional.': {
+      'tr': 'Bugün 1 görev yeter. Gerisi isteğe bağlı.',
+      'es': 'Hoy basta con 1 tarea. El resto es opcional.',
+      'de': 'Heute reicht 1 Aufgabe. Der Rest ist freiwillig.',
+      'en': 'One task is enough today. The rest is optional.',
+    },
+    'Keep my plan': {
+      'tr': 'Planım kalsın',
+      'es': 'Mantener mi plan',
+      'de': 'Plan behalten',
+      'en': 'Keep my plan',
+    },
+    'Make it light': {
+      'tr': 'Hafiflet',
+      'es': 'Día ligero',
+      'de': 'Leichter Tag',
+      'en': 'Make it light',
+    },
+    'Light day': {
+      'tr': 'Hafif gün',
+      'es': 'Día ligero',
+      'de': 'Leichter Tag',
+      'en': 'Light day',
+    },
+    'You showed up. That is enough for today.': {
+      'tr': 'Bugün de geldin. Bu kadarı yeter.',
+      'es': 'Hoy también apareciste. Es suficiente.',
+      'de': 'Du warst heute da. Das reicht für heute.',
+      'en': 'You showed up. That is enough for today.',
+    },
+    'Back to normal': {
+      'tr': 'Normale dön',
+      'es': 'Volver al plan normal',
+      'de': 'Zurück zum normalen Plan',
+      'en': 'Back to normal',
+    },
+    'Could not save your choice. Please try again.': {
+      'tr': 'Seçimin kaydedilemedi. Lütfen tekrar dene.',
+      'es': 'No se pudo guardar tu elección. Inténtalo de nuevo.',
+      'de': 'Deine Auswahl konnte nicht gespeichert werden. Bitte versuche es erneut.',
+      'en': 'Could not save your choice. Please try again.',
+    },
     'Try: Read 5 pages': {
       'tr': 'Örneğin: 5 sayfa oku',
       'es': 'Prueba: leer 5 páginas',
@@ -2219,24 +2273,6 @@ class AppLocalizations {
       'es': '¿Ayer fue un día difícil?',
       'de': 'War gestern ein harter Tag?',
       'en': 'Rough day yesterday?',
-    },
-    'Rest easy today. Enter Survival Mode to preserve your streak with just baseline habits.': {
-      'tr': 'Bugün rahatla. Hayatta Kalma Modu ile serini yalnızca temel alışkanlıklarla koru.',
-      'es': 'Tómatelo con calma hoy. Activa el modo supervivencia y conserva tu racha con lo básico.',
-      'de': 'Lass es heute ruhig angehen. Im Überlebensmodus hältst du deine Serie mit wenigen Gewohnheiten.',
-      'en': 'Rest easy today. Enter Survival Mode to preserve your streak with just baseline habits.',
-    },
-    'Push Through': {
-      'tr': 'Devam edeceğim',
-      'es': 'Seguir igual',
-      'de': 'Weitermachen',
-      'en': 'Push Through',
-    },
-    'Survival Mode': {
-      'tr': 'Hayatta Kalma Modu',
-      'es': 'Modo supervivencia',
-      'de': 'Überlebensmodus',
-      'en': 'Survival Mode',
     },
     'Skip and use {name}': {
       'tr': 'Atla ve {name} adıyla devam et',

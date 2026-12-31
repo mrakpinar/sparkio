@@ -768,24 +768,31 @@ class TaskRepository {
     }
   }
 
-  Future<String?> getSurvivalModeActiveDate() async {
+  // The light day replaced survival mode and keeps its stored keys.
+  Future<String?> getLightDayDate() async {
     final sp = await SharedPreferences.getInstance();
     return sp.getString(_kSurvivalModeActiveDate);
   }
 
-  Future<void> setSurvivalModeActiveDate(String dateKey) async {
+  Future<void> setLightDayDate(String dateKey) async {
     final sp = await SharedPreferences.getInstance();
-    await sp.setString(_kSurvivalModeActiveDate, dateKey);
+    if (!await sp.setString(_kSurvivalModeActiveDate, dateKey)) {
+      throw StateError('Could not save light day');
+    }
   }
 
-  Future<String?> getSurvivalModeDeclinedDate() async {
+  Future<String?> getLightDayDeclinedDate() async {
     final sp = await SharedPreferences.getInstance();
     return sp.getString(_kSurvivalModeDeclinedDate);
   }
 
-  Future<void> setSurvivalModeDeclinedDate(String dateKey) async {
+  /// Keeps the normal plan on [dateKey], ending a light day if there is one.
+  Future<void> declineLightDay(String dateKey) async {
     final sp = await SharedPreferences.getInstance();
-    await sp.setString(_kSurvivalModeDeclinedDate, dateKey);
+    if (!await sp.setString(_kSurvivalModeDeclinedDate, dateKey) ||
+        !await sp.remove(_kSurvivalModeActiveDate)) {
+      throw StateError('Could not save light day choice');
+    }
   }
 
   Future<bool> getReminderEnabled() async {

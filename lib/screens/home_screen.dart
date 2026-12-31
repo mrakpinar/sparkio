@@ -51,9 +51,9 @@ import '../widgets/streak_share_card.dart';
 import '../widgets/home_badge_unlock_overlay.dart';
 import '../widgets/home_skeleton.dart';
 import '../widgets/daily_mood_sheet.dart';
-import '../widgets/survival_prompt_card.dart';
+import '../widgets/light_day_card.dart';
+import '../services/light_day.dart';
 import '../widgets/spark_particles_background.dart';
-import 'package:just_audio/just_audio.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_personalization_sliver.dart';
 import '../widgets/home_header_sliver.dart';
@@ -130,8 +130,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   bool _dailyMoodPrompting = false;
   int? _checkedInMood;
   bool _moodCheckInSaving = false;
-  bool _survivalModeActive = false;
-  bool _showSurvivalPrompt = false;
+  int? _yesterdayMood;
+  bool _lightDayActive = false;
+  bool _lightDayDeclined = false;
+  bool _lightDaySaving = false;
   static const int _maxRefreshPerDay = 2;
   static const int _maxSkipsPerDay = 2;
   bool _rewardBusy = false;
@@ -196,7 +198,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   String? _flowAssignmentId;
   String? _suggestedStepAssignmentId;
   bool _flowMomentumPrompt = false;
-  AudioPlayer? _ambientPlayer;
   late AnimationController _ambientBlob1Ctrl;
   late AnimationController _ambientBlob2Ctrl;
   late final VoidCallback _localeListener = _handleLocaleChanged;
@@ -228,7 +229,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _activeTimerTicker?.cancel();
     _focusResumeTicker?.cancel();
     _premiumTicker?.cancel();
-    _ambientPlayer?.dispose();
     _ambientBlob1Ctrl.dispose();
     _ambientBlob2Ctrl.dispose();
     super.dispose();
@@ -470,7 +470,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final weeklyDoneTotal = _weeklyDoneTotal();
     final weeklyTargetTotal = _weeklyTargetTotal();
     final remainingCount = _today.where((t) => _completed[t.id] != true).length;
-    final allDone = _today.isNotEmpty && remainingCount == 0;
+    final dayGoal = _dailyGoal();
     int byShortDuration(Task a, Task b) {
       final durationCompare = a.totalDurationSeconds.compareTo(
         b.totalDurationSeconds,
@@ -555,6 +555,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final focusRemaining = heroTaskHasFocusSession
         ? Duration(seconds: focusSession.remainingAt(DateTime.now()))
         : Duration.zero;
+    // A running optional task stays visible after a light day's goal is met.
+    final allDone =
+        _today.isNotEmpty &&
+        (remainingCount == 0 ||
+            (doneCount >= dayGoal &&
+                !heroTaskHasTimer &&
+                !heroTaskHasFocusSession));
+    final laterTasks = allDone || heroTask == null
+        ? pendingTasks
+        : pendingTasks
+              .where((task) => !task.hasSameAssignment(heroTask))
+              .toList();
+    final showLaterTasks =
+        _today.isNotEmpty && (!allDone || laterTasks.isNotEmpty);
     final heroRemaining = heroTaskHasFocusSession
         ? focusRemaining
         : _activeTimerRemaining;
@@ -670,27 +684,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ),
           ),
-          if (!_survivalModeActive && _streak >= 5)
+          if (!_lightDayActive && _streak >= 5)
             Positioned.fill(
               child: IgnorePointer(
                 child: SparkParticlesBackground(streak: _streak),
-              ),
-            ),
-          if (_survivalModeActive)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        const Color(0xFF0D0F21).withOpacity(0.8),
-                        const Color(0xFF231A3A).withOpacity(0.9),
-                      ],
-                    ),
-                  ),
-                ),
               ),
             ),
           Positioned(
@@ -746,11 +743,33 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               _recordMoodCheckIn(mood, shownDayKey),
                             ),
                     ),
-                    if (_showSurvivalPrompt)
+                    if (_lightDayActive)
                       SliverToBoxAdapter(
-                        child: SurvivalPromptCard(
-                          onAccept: _activateSurvivalMode,
-                          onDecline: _declineSurvivalMode,
+                        child: LightDayActiveCard(
+                          goalMet: doneCount >= dayGoal,
+                          onRevert: _lightDaySaving || !_calendar.isCurrent
+                              ? null
+                              : () => unawaited(_endLightDay(shownDayKey)),
+                        ),
+                      )
+                    else if (LightDay.shouldOffer(
+                      todayMood: _checkedInMood,
+                      yesterdayMood: _yesterdayMood,
+                      active: _lightDayActive,
+                      declined: _lightDayDeclined,
+                      completedToday: completedTodayCount,
+                      pendingCount: remainingCount,
+                    ))
+                      SliverToBoxAdapter(
+                        child: LightDayOfferCard(
+                          afterRoughYesterday: _checkedInMood == null,
+                          hasStreak: _streak > 0,
+                          onAccept: _lightDaySaving || !_calendar.isCurrent
+                              ? null
+                              : () => unawaited(_startLightDay(shownDayKey)),
+                          onDecline: _lightDaySaving || !_calendar.isCurrent
+                              ? null
+                              : () => unawaited(_declineLightDay(shownDayKey)),
                         ),
                       ),
                     if (allDone)
@@ -761,7 +780,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         completedTodayCount: completedTodayCount,
                         dailyGoalCount: _today.isEmpty
                             ? 3
-                            : max(_today.length, completedTodayCount),
+                            : max(dayGoal, completedTodayCount),
                         latestWinTitle: _lastCompletedTaskTitle,
                         weeklyDoneCount: weeklyDoneTotal,
                         weeklyTargetCount: weeklyTargetTotal,
@@ -830,7 +849,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     HomeHeaderSliver(
                       key: const ValueKey('home-progress'),
                       doneCount: completedTodayCount,
-                      totalCount: _today.length,
+                      totalCount: dayGoal,
                       streakCount: _streak,
                       weeklyDoneCount: weeklyDoneTotal,
                       weeklyTotalCount: weeklyTargetTotal,
@@ -851,26 +870,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       hasPendingSpark: nextSparkTask != null,
                       showAction: false,
                     ),
-                    if (!allDone && _today.isNotEmpty)
+                    if (showLaterTasks)
                       const SliverToBoxAdapter(
                         child: SizedBox(height: HomeCardStyle.gap),
                       ),
-                    if (!allDone && _today.isNotEmpty)
+                    if (showLaterTasks)
                       HomePlanPreviewSliver(
-                        laterTasks: heroTask == null
-                            ? pendingTasks
-                            : pendingTasks
-                                  .where((task) => !task.hasSameAssignment(heroTask))
-                                  .toList(),
+                        laterTasks: laterTasks,
+                        optional: _lightDayActive,
                         onTap: () => unawaited(
                           _openTodayPlanSheet(
                             doneTasks: completedTasks,
-                            nextTask: heroTask,
-                            laterTasks: heroTask == null
-                                ? pendingTasks
-                                : pendingTasks
-                                      .where((task) => !task.hasSameAssignment(heroTask))
-                                      .toList(),
+                            nextTask: allDone ? null : heroTask,
+                            laterTasks: laterTasks,
                           ),
                         ),
                       ),

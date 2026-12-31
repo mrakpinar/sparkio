@@ -13,11 +13,15 @@ class HomePlanPreviewSliver extends StatelessWidget {
     super.key,
     required this.laterTasks,
     required this.onTap,
+    this.optional = false,
   });
 
   /// Tasks still open today, without the one shown in the hero card.
   final List<Task> laterTasks;
   final VoidCallback onTap;
+
+  /// The day's goal does not need these tasks.
+  final bool optional;
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +65,9 @@ class HomePlanPreviewSliver extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  l10n.otherTasksTodayLabel(safeLater),
+                                  optional && safeLater > 0
+                                      ? l10n.tr('Optional - no pressure.')
+                                      : l10n.otherTasksTodayLabel(safeLater),
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: HomeCardStyle.secondaryForeground(
                                       scheme,
