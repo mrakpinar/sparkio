@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#13172A</color>
+    <!-- AppTheme.lightBackground; keep in step with flutter_native_splash. -->
+    <color name="launch_background">#F3F0FA</color>
 </resources>

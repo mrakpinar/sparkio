@@ -18,6 +18,7 @@ import 'firebase_options.dart';
 import 'screens/onboarding_screen.dart';
 import 'app_strings.dart';
 import 'theme/app_theme.dart';
+import 'widgets/spark_ui.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -73,6 +74,17 @@ Future<void> _startBackgroundServices() async {
       await IapService.instance.syncActiveSubscriptions();
     }),
   );
+  await _guard('notifications start', () async {
+    final sp = await SharedPreferences.getInstance();
+    // New users are asked once onboarding is done, not on top of it.
+    if (sp.getBool(_kOnboardingCompletedKey) ?? false) {
+      await _startNotifications();
+    }
+  });
+}
+
+/// Asks for permission, so it runs only after onboarding.
+Future<void> _startNotifications() async {
   await _guard(
     'notification permission',
     NotificationService.instance.requestPermissions,
@@ -113,21 +125,24 @@ class SparkioApp extends StatelessWidget {
             return MaterialApp(
               title: 'SPARKIO',
               debugShowCheckedModeBanner: false,
-              builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-                value: (mode == ThemeMode.dark
-                        ? SystemUiOverlayStyle.light
-                        : SystemUiOverlayStyle.dark)
-                    .copyWith(
-                      statusBarColor: Colors.transparent,
-                      systemNavigationBarColor: mode == ThemeMode.dark
-                          ? AppTheme.darkBackground
-                          : AppTheme.lightBackground,
-                      systemNavigationBarIconBrightness: mode == ThemeMode.dark
-                          ? Brightness.light
-                          : Brightness.dark,
-                    ),
-                child: child ?? const SizedBox.shrink(),
-              ),
+              builder: (context, child) =>
+                  AnnotatedRegion<SystemUiOverlayStyle>(
+                    value:
+                        (mode == ThemeMode.dark
+                                ? SystemUiOverlayStyle.light
+                                : SystemUiOverlayStyle.dark)
+                            .copyWith(
+                              statusBarColor: Colors.transparent,
+                              systemNavigationBarColor: mode == ThemeMode.dark
+                                  ? AppTheme.darkBackground
+                                  : AppTheme.lightBackground,
+                              systemNavigationBarIconBrightness:
+                                  mode == ThemeMode.dark
+                                  ? Brightness.light
+                                  : Brightness.dark,
+                            ),
+                    child: child ?? const SizedBox.shrink(),
+                  ),
               locale: locale,
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: const [
@@ -194,13 +209,15 @@ class _LaunchGateState extends State<_LaunchGate> {
     unawaited(AnalyticsService.instance.logEvent('tutorial_complete'));
     if (!mounted) return;
     setState(() => _onboardingCompleted = true);
+    unawaited(_startNotifications());
   }
 
   @override
   Widget build(BuildContext context) {
     final completed = _onboardingCompleted;
     if (completed == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      // Preferences are already in memory, so this lasts about one frame.
+      return const Scaffold(body: SparkBackground(child: SizedBox.expand()));
     }
 
     if (completed) {

@@ -129,121 +129,129 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Scaffold(
-      resizeToAvoidBottomInset: true,
-      backgroundColor: SparkBackground.base(scheme),
-      body: SparkBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-              // Top App Style Pill
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                child: Row(
-                  children: [
-                    SizedBox.square(
-                      dimension: 48,
-                      child: _currentPage == 1
-                          ? IconButton(
-                              onPressed: _advancing || _finishing
-                                  ? null
-                                  : _previousPage,
-                              tooltip: MaterialLocalizations.of(
-                                context,
-                              ).backButtonTooltip,
-                              icon: Icon(
-                                Icons.arrow_back_rounded,
-                                color: scheme.onSurface,
-                              ),
-                            )
-                          : null,
-                    ),
-                    Expanded(
-                      child: Center(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
-                              color: scheme.surface,
-                              border: Border.all(
-                                color: scheme.outline.withOpacity(0.55),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const SparkioLogo(size: 24),
-                                const SizedBox(width: 8),
-                                Text(
-                                  'Sparkio',
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.5,
-                                    color: scheme.onSurface,
-                                  ),
+    return PopScope(
+      // System back on the name step returns to the goal step.
+      canPop: _currentPage == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _previousPage();
+      },
+      child: Scaffold(
+        resizeToAvoidBottomInset: true,
+        backgroundColor: SparkBackground.base(scheme),
+        body: SparkBackground(
+          child: SafeArea(
+            child: Column(
+              children: [
+                // Top App Style Pill
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                  child: Row(
+                    children: [
+                      SizedBox.square(
+                        dimension: 48,
+                        child: _currentPage == 1
+                            ? IconButton(
+                                onPressed: _advancing || _finishing
+                                    ? null
+                                    : _previousPage,
+                                tooltip: MaterialLocalizations.of(
+                                  context,
+                                ).backButtonTooltip,
+                                icon: Icon(
+                                  Icons.arrow_back_rounded,
+                                  color: scheme.onSurface,
                                 ),
-                              ],
+                              )
+                            : null,
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                color: scheme.surface,
+                                border: Border.all(
+                                  color: scheme.outline.withOpacity(0.55),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const SparkioLogo(size: 24),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Sparkio',
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.5,
+                                      color: scheme.onSurface,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox.square(dimension: 48),
-                  ],
+                      const SizedBox.square(dimension: 48),
+                    ],
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 20, bottom: 12),
-                child: Semantics(
-                  label: context.l10n.trf('Step {current} of {total}', {
-                    'current': _currentPage + 1,
-                    'total': 2,
-                  }),
-                  child: ExcludeSemantics(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: List.generate(
-                        2,
-                        (index) => AnimatedContainer(
-                          duration: Duration(
-                            milliseconds:
-                                MediaQuery.disableAnimationsOf(context)
-                                ? 0
-                                : 200,
-                          ),
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          width: index == _currentPage ? 20 : 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(3),
-                            color: index == _currentPage
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant.withOpacity(0.3),
+                Padding(
+                  padding: const EdgeInsets.only(top: 20, bottom: 12),
+                  child: Semantics(
+                    label: context.l10n.trf('Step {current} of {total}', {
+                      'current': _currentPage + 1,
+                      'total': 2,
+                    }),
+                    child: ExcludeSemantics(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(
+                          2,
+                          (index) => AnimatedContainer(
+                            duration: Duration(
+                              milliseconds:
+                                  MediaQuery.disableAnimationsOf(context)
+                                  ? 0
+                                  : 200,
+                            ),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: index == _currentPage ? 20 : 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(3),
+                              color: index == _currentPage
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant.withOpacity(0.3),
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              Expanded(
-                child: PageView(
-                  controller: _pageController,
-                  onPageChanged: (page) => setState(() => _currentPage = page),
-                  physics:
-                      const NeverScrollableScrollPhysics(), // Only manual transitions
-                  children: [
-                    _buildGoalSelectionPage(theme, scheme),
-                    _buildNameInputPage(theme, scheme),
-                  ],
+                Expanded(
+                  child: PageView(
+                    controller: _pageController,
+                    onPageChanged: (page) =>
+                        setState(() => _currentPage = page),
+                    physics:
+                        const NeverScrollableScrollPhysics(), // Only manual transitions
+                    children: [
+                      _buildGoalSelectionPage(theme, scheme),
+                      _buildNameInputPage(theme, scheme),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
