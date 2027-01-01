@@ -1,5 +1,44 @@
 # Sparkio Release Notes
 
+## 1.0.19+38 (2027-01-01)
+
+1.0.18+37 için hazırlanan değişiklikleri de içerir.
+
+- Hafif gün: kötü bir ruh halinde günün hedefi tek göreve iner, seri korunur, görev listesi değişmez.
+- İyi günlerde serinin hedefini artırmayan bir ek görev önerilir.
+- Zor günlerde görev bitirmek kutlanır ve istatistiklerde gösterilir.
+- Günlük hatırlatma görevlerin genelde bitirildiği saate ya da seçilen saate göre gelir; günü bitirene gelmez. Sunucudan gelen ikinci günlük bildirim bu sürümde alınmaz.
+- Açılışta ruh halini ikinci kez soran pencere kaldırıldı.
+- Ana ekran yenilendi; bütün ekranlar ve açılış ekranı aynı tasarıma getirildi.
+- Bildirim izni artık tanıtım adımları bittikten sonra isteniyor.
+- Satın alma doğrulaması, seri hesabı, reklam onayı, eksik çeviriler ve istatistik çubukları düzeltildi.
+
+### Google Play "Yenilikler" metni
+
+**tr-TR**
+Zor günler için hafif gün: tek görev yeter, serin korunur.
+Enerjin yerindeyse bir adım daha ekleyebilirsin.
+Hatırlatma artık sana uygun saatte geliyor, günü bitirdiysen gelmiyor.
+Ekranlar yenilendi, hatalar düzeltildi.
+
+**en-US**
+Light days for hard days: one task is enough and your streak is safe.
+Feeling good? Add one more step.
+Reminders now come at a time that suits you, and not once your day is done.
+Refreshed screens and bug fixes.
+
+**es-ES**
+Días ligeros para los días difíciles: basta una tarea y tu racha sigue.
+¿Tienes energía? Añade un paso más.
+Los recordatorios llegan a tu hora, y no si ya completaste el día.
+Pantallas renovadas y errores corregidos.
+
+**de-DE**
+Leichte Tage für harte Tage: Eine Aufgabe reicht, deine Serie bleibt.
+Du hast Energie? Nimm einen Schritt dazu.
+Erinnerungen kommen zu deiner Zeit, und nicht, wenn der Tag geschafft ist.
+Neu gestaltete Ansichten und Fehlerbehebungen.
+
 ## 1.0.17+36 (2026-11-12)
 
 - Uygulama logosu, platform ikonları ve açılış görselleri yenilendi.
