@@ -52,6 +52,8 @@ import '../widgets/home_badge_unlock_overlay.dart';
 import '../widgets/home_skeleton.dart';
 import '../widgets/daily_energy_cards.dart';
 import '../services/daily_energy.dart';
+import '../services/reminder_plan.dart';
+import '../widgets/reminder_sheet.dart';
 import '../widgets/spark_particles_background.dart';
 import '../widgets/home_app_bar.dart';
 import '../widgets/home_personalization_sliver.dart';
@@ -155,7 +157,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   int _taskCelebrationSerial = 0;
   int _totalSparksLit = 0;
   String? _lastCompletedTaskTitle;
-  bool _reminderEnabled = false;
+  ReminderSettings? _reminder;
   bool _premiumActive = false;
   DateTime? _premiumUntil;
   // ignore: unused_field
@@ -268,8 +270,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _lastCompletedTaskTitle = localizedLastTitle;
     });
     await _repo.saveSelectedTasks(localizedToday);
-    // The scheduled reminder keeps the text it was created with.
-    if (_reminderEnabled) await _controller.applyReminderEnabled(true);
+    await _controller.syncReminder();
   }
 
   int _onboardingTaskPriority(Task a, Task b) {

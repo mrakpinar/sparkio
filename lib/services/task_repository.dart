@@ -34,6 +34,7 @@ class TaskRepository {
   static const _kStreakCount = 'streak_count_v1';
   static const _kLastCompletedDate = 'last_completed_date_v1';
   static const _kReminderEnabled = 'reminder_enabled_v1';
+  static const _kReminderMinutes = 'reminder_minutes_v1';
   static const _kCustomTasks = 'custom_tasks_v1';
   static const _kCustomAddDate = 'custom_add_date_v1';
   static const _kCustomAddCount = 'custom_add_count_v1';
@@ -823,6 +824,21 @@ class TaskRepository {
   Future<void> setReminderEnabled(bool value) async {
     final sp = await SharedPreferences.getInstance();
     await sp.setBool(_kReminderEnabled, value);
+  }
+
+  /// Minutes after midnight the user picked, or null for automatic.
+  Future<int?> getReminderMinutes() async {
+    final sp = await SharedPreferences.getInstance();
+    return sp.getInt(_kReminderMinutes);
+  }
+
+  Future<void> setReminderMinutes(int? minutes) async {
+    final sp = await SharedPreferences.getInstance();
+    if (minutes == null) {
+      await sp.remove(_kReminderMinutes);
+    } else {
+      await sp.setInt(_kReminderMinutes, minutes);
+    }
   }
 
   Future<String?> getStreakRescueShownDate() async {

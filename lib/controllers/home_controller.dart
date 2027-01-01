@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -9,6 +10,7 @@ import '../models/task.dart';
 import '../models/onboarding_goal.dart';
 import '../models/level_unlocks.dart';
 import 'home_calendar_controller.dart';
+import '../services/reminder_plan.dart';
 import '../services/ad_service.dart';
 import '../services/locale_service.dart';
 import '../services/notification_service.dart';
@@ -21,7 +23,7 @@ import '../services/task_localizer.dart';
 class HomeBootstrapResult {
   const HomeBootstrapResult({
     required this.streak,
-    required this.reminderEnabled,
+    required this.reminder,
     required this.today,
     required this.completed,
     required this.todayCompleted,
@@ -37,7 +39,7 @@ class HomeBootstrapResult {
   });
 
   final int streak;
-  final bool reminderEnabled;
+  final ReminderSettings reminder;
   final List<Task> today;
   final Map<String, bool> completed;
   final int todayCompleted;
@@ -509,7 +511,7 @@ class HomeController {
 
   Future<HomeBootstrapResult> bootstrap() async {
     final streak = await _repo.getVisibleStreak();
-    final reminderEnabled = await _repo.getReminderEnabled();
+    final reminder = await loadReminder();
     final premiumUntilEpoch = await _premium.getPremiumUntilEpoch();
     final noAdsUntilEpoch = await _premium.getNoAdsUntilEpoch();
     final premiumActive = await _premium.isPremiumActive();
@@ -521,7 +523,7 @@ class HomeController {
     return HomeBootstrapResult(
       calendar: calendar,
       streak: streak,
-      reminderEnabled: reminderEnabled,
+      reminder: reminder,
       today: calendar.today,
       completed: calendar.completed,
       todayCompleted: calendar.todayCompleted,
@@ -1098,23 +1100,47 @@ class HomeController {
     await _adService.showInterstitialOnLaunch();
   }
 
-  Future<bool> applyReminderEnabled(bool enabled) async {
-    try {
-      if (enabled) {
-        final allowed = await _notifications.areNotificationsEnabled();
-        if (!allowed) return false;
-        final scheduled = await _notifications.scheduleDailyReminder(
-          hour: 12,
-          minute: 0,
-        );
-        return scheduled;
-      } else {
-        await _notifications.cancelDailyReminder();
+  Future<ReminderSettings> loadReminder() async => ReminderSettings(
+    enabled: await _repo.getReminderEnabled(),
+    chosenMinutes: await _repo.getReminderMinutes(),
+    learnedHour: ReminderPlan.learnHour(await _repo.getCompletionHourCounts()),
+  );
+
+  Future<void>? _reminderSync;
+  String? _scheduledReminders;
+
+  /// Brings the scheduled reminders in line with what is saved. Best effort:
+  /// never throws. Calls run one after another, so the newest state wins.
+  Future<void> syncReminder({DateTime? now}) {
+    final previous = _reminderSync ?? Future<void>.value();
+    return _reminderSync = previous.then((_) async {
+      try {
+        await _scheduleReminders(now ?? DateTime.now());
+      } catch (error) {
+        _scheduledReminders = null;
+        debugPrint('Reminder sync failed: $error');
       }
-      return true;
-    } catch (_) {
-      return false;
-    }
+    });
+  }
+
+  Future<void> _scheduleReminders(DateTime now) async {
+    final settings = await loadReminder();
+    final plan = !settings.enabled
+        ? const <PlannedReminder>[]
+        : ReminderPlan.build(
+            now: now,
+            minutes: settings.minutes,
+            storedStreak: await _repo.getStreakCount(),
+            lastFinishedDay: DateTime.tryParse(
+              await _repo.getLastCompletedDate() ?? '',
+            ),
+            moods: await _repo.getMoodHistory(),
+          );
+    // Scheduled texts keep the language they were created in.
+    final signature = '${LocaleService.instance.effectiveLanguageCode} $plan';
+    if (signature == _scheduledReminders) return;
+    await _notifications.scheduleReminders(plan);
+    _scheduledReminders = signature;
   }
 
   Future<PremiumStatus> loadPremiumStatus() async {

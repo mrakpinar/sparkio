@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../services/reminder_plan.dart';
 import '../app_strings.dart';
 import '../services/ad_service.dart';
 import '../services/task_repository.dart';
@@ -9,6 +10,7 @@ import '../theme/home_card_style.dart';
 import '../theme/reward_colors.dart';
 import '../theme/task_category_style.dart';
 import 'spark_ui.dart';
+import 'reminder_sheet.dart';
 
 class ModernDrawer extends StatefulWidget {
   const ModernDrawer({
@@ -44,8 +46,8 @@ class ModernDrawer extends StatefulWidget {
     required this.onOpenPremium,
     required this.selectedLocale,
     required this.onOpenLanguagePicker,
-    required this.reminderEnabled,
-    required this.onToggleReminder,
+    required this.reminder,
+    required this.onOpenReminder,
   });
 
   final bool isDark;
@@ -79,8 +81,10 @@ class ModernDrawer extends StatefulWidget {
   final Future<void> Function() onOpenPremium;
   final Locale? selectedLocale;
   final Future<void> Function() onOpenLanguagePicker;
-  final bool reminderEnabled;
-  final Future<void> Function() onToggleReminder;
+
+  /// Null while Home is still loading.
+  final ReminderSettings? reminder;
+  final Future<void> Function() onOpenReminder;
 
   @override
   State<ModernDrawer> createState() => _ModernDrawerState();
@@ -162,6 +166,7 @@ class _ModernDrawerState extends State<ModernDrawer>
       await action();
     }
 
+    final reminder = widget.reminder;
     final brand = HomeCardStyle.brandForeground(scheme);
     final reward = RewardColors.foreground(scheme);
     Color tone(String category) => TaskCategoryStyle.tone(scheme, category);
@@ -206,13 +211,15 @@ class _ModernDrawerState extends State<ModernDrawer>
             onTap: () => runAsyncMenuAction(widget.onOpenLanguagePicker),
           ),
           _DrawerRow(
-            icon: widget.reminderEnabled
+            icon: reminder != null && reminder.enabled
                 ? Icons.notifications_active_rounded
                 : Icons.notifications_off_rounded,
             iconColor: tone('calm'),
             title: l10n.tr('Daily reminder'),
-            subtitle: l10n.tr(widget.reminderEnabled ? 'On' : 'Off'),
-            onTap: () => runAsyncMenuAction(widget.onToggleReminder),
+            subtitle: reminder != null && reminder.enabled
+                ? formatReminderTime(context, reminder.minutes)
+                : l10n.tr('Off'),
+            onTap: () => runAsyncMenuAction(widget.onOpenReminder),
           ),
         ],
       ),

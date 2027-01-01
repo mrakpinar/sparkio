@@ -116,6 +116,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
         );
       }
       unawaited(_syncHomeWidgetSnapshot());
+      unawaited(_controller.syncReminder());
     };
   }
 
@@ -241,6 +242,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       }
     }
     if (result.isCommitted) {
+      unawaited(_controller.syncReminder());
       await _enqueueCompletionFeedback(feedback, dateKey: dateKey);
     }
     if (result.status != TaskCompletionStatus.failed) {
@@ -967,7 +969,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       _todayCompleted = result.todayCompleted;
       _dailySparkHistory = dailySparkHistory;
       _totalSparksLit = totalSparksLit;
-      _reminderEnabled = result.reminderEnabled;
+      _reminder = result.reminder;
       _today = result.today;
       _checkedInMood = moodHistory[result.calendar.period.dayKey];
       _resumableFocusSession = focusSession;
@@ -1010,6 +1012,8 @@ extension _HomeScreenStateMethods on _HomeScreenState {
     _startFocusResumeTicker();
     await _restoreActiveTimerIfNeeded();
     unawaited(_syncHomeWidgetSnapshot());
+    // Before anything that needs the network: reminders must work offline.
+    unawaited(_controller.syncReminder());
     _track('home_bootstrap_done', {
       'today_task_count': _today.length,
       'pool_error': result.poolError != null,
@@ -1055,10 +1059,6 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(_tr(result.poolError!))));
-    }
-
-    if (_reminderEnabled) {
-      await _controller.applyReminderEnabled(true);
     }
 
     // Show one interstitial per cold start (after initial load).
@@ -1794,6 +1794,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       await _calendar.runForDay(dayKey, (_) async {
         if (!mounted) return;
         await _repo.saveDailyMood(dayKey, mood);
+        unawaited(_controller.syncReminder());
         if (mounted && _calendar.loadedPeriod?.dayKey == dayKey) {
           _updateState(() => _checkedInMood = mood);
         }
@@ -3115,29 +3116,77 @@ extension _HomeScreenStateMethods on _HomeScreenState {
       onOpenPremium: _openPremiumPerksSheet,
       selectedLocale: selectedLocale,
       onOpenLanguagePicker: _openLanguagePicker,
-      reminderEnabled: _reminderEnabled,
-      onToggleReminder: _toggleReminder,
+      reminder: _reminder,
+      onOpenReminder: _openReminderSheet,
     );
   }
 
-  Future<void> _toggleReminder() async {
-    final next = !_reminderEnabled;
-    if (next &&
+  Future<void> _openReminderSheet() async {
+    // Read again: the learned hour moves as tasks are completed.
+    final current = await _controller.loadReminder();
+    if (!mounted) return;
+    final choice = await showModalBottomSheet<ReminderChoice>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => ReminderSheet(settings: current),
+    );
+    if (choice == null || !mounted) return;
+
+    int? minutes;
+    if (choice == ReminderChoice.chooseTime) {
+      final time = await showTimePicker(
+        context: context,
+        initialTime: TimeOfDay(
+          hour: current.minutes ~/ 60,
+          minute: current.minutes % 60,
+        ),
+        // Typed hours follow this flag alone, so on a 12-hour phone the picker
+        // would show 20:00 in a 24-hour language but refuse "20" as input.
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            alwaysUse24HourFormat:
+                hourFormat(
+                  of: MaterialLocalizations.of(context).timeOfDayFormat(
+                    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(
+                      context,
+                    ),
+                  ),
+                ) !=
+                HourFormat.h,
+          ),
+          child: child!,
+        ),
+      );
+      if (time == null || !mounted) return;
+      minutes = time.hour * 60 + time.minute;
+    }
+    final enabled = choice != ReminderChoice.off;
+    if (enabled &&
         !await NotificationService.instance.ensureNotificationsEnabled()) {
       if (mounted) {
         _showSnack(_tr('Allow notifications in your phone settings first.'));
       }
       return;
     }
-    await _repo.setReminderEnabled(next);
-    await _controller.applyReminderEnabled(next);
-    // The daily push from the server follows the same setting.
-    unawaited(LocaleService.instance.syncPushLanguage());
-    _track('daily_reminder_toggled', {'enabled': next});
+    await _repo.setReminderEnabled(enabled);
+    // Turning it off keeps the chosen time for when it is turned on again.
+    if (enabled) await _repo.setReminderMinutes(minutes);
+    final updated = await _controller.loadReminder();
+    unawaited(_controller.syncReminder());
+    _track('daily_reminder_changed', {
+      'choice': choice.name,
+      'hour': updated.minutes ~/ 60,
+      'learned': updated.learnedHour != null,
+    });
     if (!mounted) return;
-    _updateState(() => _reminderEnabled = next);
+    _updateState(() => _reminder = updated);
     _showSnack(
-      _tr(next ? 'Daily reminders are on.' : 'Daily reminders are off.'),
+      enabled
+          ? _tr('Daily reminder set for {time}.', {
+              'time': formatReminderTime(context, updated.minutes),
+            })
+          : _tr('Daily reminders are off.'),
     );
   }
 
@@ -3928,6 +3977,7 @@ extension _HomeScreenStateMethods on _HomeScreenState {
         'yyyy-MM-dd',
       ).format(DateTime(now.year, now.month, now.day - 1)),
     );
+    unawaited(_controller.syncReminder());
     final streak = await _repo.getStreakCount();
     if (mounted) _updateState(() => _streak = streak);
     return true;
@@ -4220,75 +4270,6 @@ extension _HomeScreenStateMethods on _HomeScreenState {
         final theme = Theme.of(sheetContext);
         final scheme = theme.colorScheme;
 
-        Widget optionTile({
-          required String title,
-          required String subtitle,
-          required bool selected,
-          required VoidCallback onTap,
-        }) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: HomeCardStyle.borderRadius,
-                child: Ink(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  decoration: selected
-                      ? HomeCardStyle.decoration(scheme).copyWith(
-                          border: Border.all(
-                            color: HomeCardStyle.brandForeground(scheme),
-                            width: 1.5,
-                          ),
-                        )
-                      : HomeCardStyle.decoration(scheme),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                color: scheme.onSurface,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              subtitle,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: HomeCardStyle.secondaryForeground(
-                                  scheme,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Icon(
-                        selected
-                            ? Icons.check_circle_rounded
-                            : Icons.circle_outlined,
-                        color: selected
-                            ? HomeCardStyle.brandForeground(scheme)
-                            : scheme.outline,
-                        size: 20,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        }
-
         return SafeArea(
           top: false,
           child: Padding(
@@ -4319,31 +4300,31 @@ extension _HomeScreenStateMethods on _HomeScreenState {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    optionTile(
+                    SparkOptionTile(
                       title: l10n.followSystem,
                       subtitle: systemLabel,
                       selected: currentSelection == null,
                       onTap: () => selectLocale(null),
                     ),
-                    optionTile(
+                    SparkOptionTile(
                       title: l10n.languageDisplayName('en'),
                       subtitle: 'English',
                       selected: currentSelection?.languageCode == 'en',
                       onTap: () => selectLocale(const Locale('en')),
                     ),
-                    optionTile(
+                    SparkOptionTile(
                       title: l10n.languageDisplayName('tr'),
                       subtitle: 'Türkçe',
                       selected: currentSelection?.languageCode == 'tr',
                       onTap: () => selectLocale(const Locale('tr')),
                     ),
-                    optionTile(
+                    SparkOptionTile(
                       title: l10n.languageDisplayName('es'),
                       subtitle: 'Español',
                       selected: currentSelection?.languageCode == 'es',
                       onTap: () => selectLocale(const Locale('es')),
                     ),
-                    optionTile(
+                    SparkOptionTile(
                       title: l10n.languageDisplayName('de'),
                       subtitle: 'Deutsch',
                       selected: currentSelection?.languageCode == 'de',

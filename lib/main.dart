@@ -102,8 +102,13 @@ Future<void> _setUpMessaging() async {
   final messaging = FirebaseMessaging.instance;
   await messaging.requestPermission(alert: true, badge: true, sound: true);
   await messaging.setAutoInitEnabled(true);
-  await LocaleService.instance.syncPushLanguage();
+  await messaging.subscribeToTopic('sparkio_v2');
   await messaging.subscribeToTopic('all_users');
+  // The server sends its daily push to these. It cannot know whether today is
+  // already finished, so the reminders scheduled on the phone replace it.
+  for (final code in const ['en', 'tr', 'es', 'de']) {
+    await messaging.unsubscribeFromTopic('sparkio_lang_$code');
+  }
   final token = await messaging.getToken();
   if (kDebugMode) {
     // ignore: avoid_print

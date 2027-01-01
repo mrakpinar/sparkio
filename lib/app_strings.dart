@@ -1170,6 +1170,66 @@ class AppLocalizations {
   }
 
   static const Map<String, Map<String, String>> _textMap = {
+    'One tiny step is enough today.': {
+      'tr': 'Bugün tek bir küçük adım yeter.',
+      'es': 'Hoy basta con un pequeño paso.',
+      'de': 'Heute reicht ein kleiner Schritt.',
+      'en': 'One tiny step is enough today.',
+    },
+    'Your sparks are ready. One tiny step is enough to start.': {
+      'tr': 'Sparkların hazır. Başlamak için küçük bir adım yeter.',
+      'es': 'Tus sparks están listos. Un pequeño paso basta para empezar.',
+      'de': 'Deine Sparks sind bereit. Ein kleiner Schritt reicht für den Anfang.',
+      'en': 'Your sparks are ready. One tiny step is enough to start.',
+    },
+    'No reminder on days you have already finished.': {
+      'tr': 'Günü tamamladıysan o gün hatırlatma gelmez.',
+      'es': 'Si ya completaste el día, no recibirás recordatorio.',
+      'de': 'Hast du den Tag schon geschafft, kommt keine Erinnerung.',
+      'en': 'No reminder on days you have already finished.',
+    },
+    'Automatic': {
+      'tr': 'Otomatik',
+      'es': 'Automático',
+      'de': 'Automatisch',
+      'en': 'Automatic',
+    },
+    'Learns when you usually finish tasks. For now {time}.': {
+      'tr': 'Görevlerini genelde ne zaman bitirdiğini öğrenir. Şimdilik {time}.',
+      'es': 'Aprende cuándo sueles completar tus tareas. Por ahora, {time}.',
+      'de': 'Lernt, wann du deine Aufgaben meist erledigst. Vorerst {time}.',
+      'en': 'Learns when you usually finish tasks. For now {time}.',
+    },
+    'When you usually finish tasks: {time}': {
+      'tr': 'Görevlerini genelde bitirdiğin saat: {time}',
+      'es': 'Cuando sueles completar tus tareas: {time}',
+      'de': 'Wenn du Aufgaben meist erledigst: {time}',
+      'en': 'When you usually finish tasks: {time}',
+    },
+    'Choose a time': {
+      'tr': 'Saat seç',
+      'es': 'Elegir una hora',
+      'de': 'Uhrzeit wählen',
+      'en': 'Choose a time',
+    },
+    'Same time every day': {
+      'tr': 'Her gün aynı saatte',
+      'es': 'Todos los días a la misma hora',
+      'de': 'Jeden Tag zur gleichen Zeit',
+      'en': 'Same time every day',
+    },
+    'No daily reminder': {
+      'tr': 'Günlük hatırlatma gelmez',
+      'es': 'Sin recordatorio diario',
+      'de': 'Keine tägliche Erinnerung',
+      'en': 'No daily reminder',
+    },
+    'Daily reminder set for {time}.': {
+      'tr': 'Günlük hatırlatma ayarlandı: {time}',
+      'es': 'Recordatorio diario a las {time}.',
+      'de': 'Tägliche Erinnerung um {time}.',
+      'en': 'Daily reminder set for {time}.',
+    },
     'You showed up on a hard day.': {
       'tr': 'Zor bir günde de geldin.',
       'es': 'Apareciste en un día difícil.',
@@ -1619,12 +1679,6 @@ class AppLocalizations {
       'es': 'Desactivado',
       'de': 'Aus',
       'en': 'Off',
-    },
-    'Daily reminders are on.': {
-      'tr': 'Günlük hatırlatmalar açık.',
-      'es': 'Recordatorios diarios activados.',
-      'de': 'Tägliche Erinnerungen sind an.',
-      'en': 'Daily reminders are on.',
     },
     'Daily reminders are off.': {
       'tr': 'Günlük hatırlatmalar kapalı.',
