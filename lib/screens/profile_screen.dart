@@ -10,26 +10,12 @@ import '../models/level_unlocks.dart';
 import '../services/locale_service.dart';
 import '../services/referral_service.dart';
 import '../services/task_repository.dart';
+
+import '../theme/home_card_style.dart';
+import '../theme/reward_colors.dart';
+import '../widgets/home_card_entrance.dart';
+import '../widgets/spark_ui.dart';
 import 'badges_screen.dart';
-
-const double _kProfileCardRadius = 16;
-const double _kProfileCardSurfaceAlpha = 0.84;
-
-BoxDecoration _profileNeoGlassDecoration(
-  ColorScheme scheme, {
-  Color? tint,
-  double radius = _kProfileCardRadius,
-  double tintOpacity = 0.04,
-}) {
-  return BoxDecoration(
-    borderRadius: BorderRadius.circular(radius),
-    color: Color.alphaBlend(
-      (tint ?? scheme.primary).withValues(alpha: tintOpacity.clamp(0.0, 0.08)),
-      scheme.surface,
-    ),
-    border: Border.all(color: scheme.outline.withValues(alpha: 0.35)),
-  );
-}
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -147,11 +133,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   List<int> _recentDailyCounts(Map<String, int> history) {
     final now = DateTime.now();
     return List<int>.generate(7, (index) {
-      final day = DateTime(
-        now.year,
-        now.month,
-        now.day,
-      ).subtract(Duration(days: 6 - index));
+      final day = DateTime(now.year, now.month, now.day - (6 - index));
       final key = _dateKey(day);
       return history[key] ?? 0;
     });
@@ -392,7 +374,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             return Text(
               initials,
               style: theme.textTheme.headlineSmall?.copyWith(
-                color: scheme.onPrimaryContainer,
+                color: Colors.white,
                 fontWeight: FontWeight.w800,
               ),
             );
@@ -412,7 +394,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             return Text(
               initials,
               style: theme.textTheme.headlineSmall?.copyWith(
-                color: scheme.onPrimaryContainer,
+                color: Colors.white,
                 fontWeight: FontWeight.w800,
               ),
             );
@@ -431,7 +413,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     return Text(
       initials,
       style: theme.textTheme.headlineSmall?.copyWith(
-        color: scheme.onPrimaryContainer,
+        color: Colors.white,
         fontWeight: FontWeight.w800,
       ),
     );
@@ -512,8 +494,9 @@ class _ProfileScreenState extends State<ProfileScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            result.errorMessage ??
-                context.l10n.tr('Unable to claim invite code.'),
+            context.l10n.tr(
+              result.errorMessage ?? 'Unable to claim invite code.',
+            ),
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -548,8 +531,8 @@ class _ProfileScreenState extends State<ProfileScreen>
 
     return Container(
       key: _referralCardKey,
-      padding: const EdgeInsets.all(16),
-      decoration: _profileNeoGlassDecoration(scheme, tint: scheme.onSurface),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      decoration: HomeCardStyle.decoration(scheme),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -562,26 +545,12 @@ class _ProfileScreenState extends State<ProfileScreen>
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(
                 children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: _profileNeoGlassDecoration(
-                      scheme,
-                      tint: scheme.onSurface,
-                      radius: 8,
-                      tintOpacity: 0.2,
-                    ),
-                    child: Icon(
-                      Icons.group_add_rounded,
-                      size: 16,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
+                  const SparkIconTile(icon: Icons.group_add_rounded),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       context.l10n.tr('Referral rewards'),
-                      style: theme.textTheme.titleSmall?.copyWith(
+                      style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -667,11 +636,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                                   horizontal: 10,
                                   vertical: 9,
                                 ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(10),
-                                  color: scheme.surfaceContainerHighest
-                                      .withValues(alpha: 0.55),
-                                ),
+                                decoration: HomeCardStyle.inset(scheme),
                                 child: Text(
                                   code,
                                   maxLines: 1,
@@ -729,9 +694,6 @@ class _ProfileScreenState extends State<ProfileScreen>
                                     hintText: context.l10n.tr(
                                       'Enter invite code',
                                     ),
-                                    border: InputBorder.none,
-                                    enabledBorder: InputBorder.none,
-                                    focusedBorder: InputBorder.none,
                                     contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 10,
                                       vertical: 10,
@@ -777,7 +739,6 @@ class _ProfileScreenState extends State<ProfileScreen>
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final cleanedName = TaskRepository.sanitizeProfileName(_profileName);
     final name = cleanedName.isEmpty ? l10n.friend : cleanedName;
     final initials = name.characters.first.toUpperCase();
@@ -839,397 +800,380 @@ class _ProfileScreenState extends State<ProfileScreen>
       },
     );
 
-    return Scaffold(
-      backgroundColor: isDark
-          ? const Color(0xFF030508)
-          : theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        backgroundColor: isDark
-            ? const Color(0xFF030508)
-            : theme.scaffoldBackgroundColor,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-        leading: _ProfileTopIconButton(
-          icon: Icons.arrow_back_ios_new_rounded,
-          onTap: () => Navigator.pop(context),
+    return SparkPage(
+      title: l10n.tr('Profile'),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          32 + MediaQuery.viewPaddingOf(context).bottom,
         ),
-        title: Text(
-          l10n.tr('Profile'),
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: _profileNeoGlassDecoration(
-                      scheme,
-                      tint: scheme.primary,
-                      tintOpacity: 0.035,
-                      radius: 24,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                HomeCardEntrance(
+                  child: SparkHeroCard(
+                    showArt: false,
+                    child: Builder(
+                      builder: (context) {
+                        final theme = Theme.of(context);
+                        final scheme = theme.colorScheme;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Semantics(
-                              button: true,
-                              label: l10n.tr('Choose avatar'),
-                              child: InkWell(
-                                onTap: _openAvatarPicker,
-                                customBorder: const CircleBorder(),
-                                child: Stack(
-                                  children: [
-                                    Container(
-                                      width: 72,
-                                      height: 72,
-                                      padding: const EdgeInsets.all(3),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: scheme.primaryContainer,
-                                        border: Border.all(
-                                          color: scheme.primary.withValues(
-                                            alpha: hasStreakRing ? 0.7 : 0.25,
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Semantics(
+                                  button: true,
+                                  label: l10n.tr('Choose avatar'),
+                                  child: InkWell(
+                                    onTap: _openAvatarPicker,
+                                    customBorder: const CircleBorder(),
+                                    child: Stack(
+                                      children: [
+                                        Container(
+                                          width: 72,
+                                          height: 72,
+                                          padding: const EdgeInsets.all(3),
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: Colors.white.withValues(
+                                              alpha: 0.14,
+                                            ),
+                                            border: Border.all(
+                                              color: hasStreakRing
+                                                  ? const Color(0xFFFFB37A)
+                                                  : Colors.white.withValues(
+                                                      alpha: 0.3,
+                                                    ),
+                                              width: 2,
+                                            ),
                                           ),
-                                          width: 2,
-                                        ),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: _buildAvatarFace(
-                                        theme: theme,
-                                        scheme: scheme,
-                                        avatar: avatar,
-                                        initials: initials,
-                                        size: 62,
-                                      ),
-                                    ),
-                                    Positioned(
-                                      right: 0,
-                                      bottom: 0,
-                                      child: Container(
-                                        padding: const EdgeInsets.all(5),
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: scheme.surface,
-                                          border: Border.all(
-                                            color: scheme.outline,
+                                          alignment: Alignment.center,
+                                          child: _buildAvatarFace(
+                                            theme: theme,
+                                            scheme: scheme,
+                                            avatar: avatar,
+                                            initials: initials,
+                                            size: 62,
                                           ),
                                         ),
-                                        child: Icon(
-                                          Icons.edit_rounded,
-                                          size: 12,
-                                          color: scheme.onSurface,
+                                        Positioned(
+                                          right: 0,
+                                          bottom: 0,
+                                          child: Container(
+                                            padding: const EdgeInsets.all(5),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: scheme.surface,
+                                              border: Border.all(
+                                                color: scheme.outline,
+                                              ),
+                                            ),
+                                            child: Icon(
+                                              Icons.edit_rounded,
+                                              size: 12,
+                                              color: scheme.onSurface,
+                                            ),
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
                                 ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        name,
+                                        style: theme.textTheme.headlineSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: -0.3,
+                                              color: scheme.onSurface,
+                                              height: 1.2,
+                                            ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        l10n.levelLabel(
+                                          safeLevel,
+                                          _levelTitle(safeLevel),
+                                        ),
+                                        style: theme.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              color: scheme.onSurfaceVariant,
+                                              height: 1.35,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (!_isEditingName)
+                                  IconButton(
+                                    onPressed: _startInlineEdit,
+                                    tooltip: l10n.tr('Edit'),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 48,
+                                      minHeight: 48,
+                                    ),
+                                    icon: Icon(
+                                      Icons.edit_outlined,
+                                      size: 20,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            if (_isEditingName) ...[
+                              const SizedBox(height: 16),
+                              nameEditor,
+                            ],
+                            const SizedBox(height: 24),
+                            Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              spacing: 12,
+                              runSpacing: 6,
+                              children: [
+                                Text(
+                                  '$clampedXpInLevel / $safeXpToNext XP',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                                Text(
+                                  l10n.trf(
+                                    '{xp} XP remaining to level {level}',
+                                    {
+                                      'xp': safeXpToNext - clampedXpInLevel,
+                                      'level': safeLevel + 1,
+                                    },
+                                  ),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            AnimatedBuilder(
+                              animation: _xpAnimation,
+                              builder: (context, child) {
+                                final t = _xpAnimation.value;
+                                final animatedProgress = (levelProgress * t)
+                                    .clamp(0.0, 1.0);
+                                return ClipRRect(
+                                  borderRadius: BorderRadius.circular(99),
+                                  child: LinearProgressIndicator(
+                                    value: animatedProgress,
+                                    minHeight: 8,
+                                    backgroundColor: Colors.white.withValues(
+                                      alpha: 0.18,
+                                    ),
+                                    color: scheme.primary,
+                                  ),
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              LevelUnlocks.nextUnlockLabel(safeLevel),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                height: 1.4,
                               ),
                             ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FutureBuilder<_JourneySnapshot>(
+                  future: _journeySnapshotFuture,
+                  builder: (context, snapshot) {
+                    final data =
+                        snapshot.data ??
+                        const _JourneySnapshot(
+                          earnedBadges: 0,
+                          sparksLit: 0,
+                          bestStreak: 0,
+                          weeklyDone: 0,
+                          weeklyTarget: 0,
+                          recentDailyCounts: <int>[0, 0, 0, 0, 0, 0, 0],
+                        );
+                    final todayCount = data.safeRecentDailyCounts.isNotEmpty
+                        ? data.safeRecentDailyCounts.last
+                        : 0;
+                    final weeklyRemaining =
+                        data.safeWeeklyTarget - data.safeWeeklyDone;
+                    final nextStepMessage =
+                        data.safeWeeklyTarget > 0 && weeklyRemaining > 0
+                        ? l10n.tr(
+                            'Complete 1 spark to move your weekly plan forward.',
+                          )
+                        : todayCount <= 0
+                        ? l10n.tr('Light your first spark today.')
+                        : l10n.tr('Do one more spark today to keep momentum.');
+                    final showedUpToday =
+                        data.safeRecentDailyCounts.isNotEmpty &&
+                        data.safeRecentDailyCounts.last > 0;
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _NextStepCard(
+                          message: nextStepMessage,
+                          onTap: () => Navigator.of(context).maybePop(),
+                        ),
+                        const SizedBox(height: HomeCardStyle.gap),
+                        Container(
+                          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+                          decoration: HomeCardStyle.decoration(scheme),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                l10n.tr('Your Stats'),
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              _WeeklyProgressCard(snapshot: data),
+                              const Divider(height: 32),
+                              _SevenDaySparkCard(
+                                dailyCounts: data.safeRecentDailyCounts,
+                              ),
+                              const Divider(height: 32),
+                              _PersonalBestStrip(
+                                bestStreak: data.safeBestStreak,
+                                totalSparks: data.sparksLit,
+                                consistencyPercent: data.safeConsistencyPercent,
+                              ),
+                              if (showedUpToday) ...[
+                                const SizedBox(height: 16),
+                                const _MiniActivityFeedback(),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: HomeCardStyle.gap),
+                FutureBuilder<Set<String>>(
+                  future: _earnedFuture,
+                  builder: (context, snapshot) {
+                    final earned = snapshot.data ?? <String>{};
+                    final defs = _allProfileBadges
+                        .where((badge) => earned.contains(badge.id))
+                        .toList();
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
+                      decoration: HomeCardStyle.decoration(scheme),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const BadgesScreen(),
+                              ),
+                            ),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              child: Row(
                                 children: [
-                                  Text(
-                                    name,
-                                    style: theme.textTheme.headlineSmall
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                          color: scheme.onSurface,
-                                          height: 1.2,
-                                        ),
+                                  SparkIconTile(
+                                    icon: Icons.emoji_events_outlined,
+                                    tone: RewardColors.foreground(scheme),
                                   ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    l10n.levelLabel(
-                                      safeLevel,
-                                      _levelTitle(safeLevel),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      l10n.tr('Journey'),
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                     ),
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                      height: 1.35,
-                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: scheme.onSurfaceVariant,
                                   ),
                                 ],
                               ),
                             ),
-                            if (!_isEditingName)
-                              IconButton(
-                                onPressed: _startInlineEdit,
-                                tooltip: l10n.tr('Edit'),
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                icon: Icon(
-                                  Icons.edit_outlined,
-                                  size: 20,
-                                  color: scheme.primary,
-                                ),
-                              ),
-                          ],
-                        ),
-                        if (_isEditingName) ...[
-                          const SizedBox(height: 16),
-                          nameEditor,
-                        ],
-                        const SizedBox(height: 24),
-                        Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          spacing: 12,
-                          runSpacing: 6,
-                          children: [
+                          ),
+                          nextBadge,
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting)
+                            const Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Center(child: CircularProgressIndicator()),
+                            )
+                          else if (defs.isEmpty) ...[
+                            const SizedBox(height: 8),
                             Text(
-                              '$clampedXpInLevel / $safeXpToNext XP',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: scheme.onSurface,
-                              ),
-                            ),
-                            Text(
-                              l10n.trf('{xp} XP remaining to level {level}', {
-                                'xp': safeXpToNext - clampedXpInLevel,
-                                'level': safeLevel + 1,
-                              }),
+                              l10n.tr('Your journey just started.'),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        AnimatedBuilder(
-                          animation: _xpAnimation,
-                          builder: (context, child) {
-                            final t = _xpAnimation.value;
-                            final animatedProgress = (levelProgress * t).clamp(
-                              0.0,
-                              1.0,
-                            );
-                            return ClipRRect(
-                              borderRadius: BorderRadius.circular(99),
-                              child: LinearProgressIndicator(
-                                value: animatedProgress,
-                                minHeight: 8,
-                                backgroundColor: scheme.outline.withValues(
-                                  alpha: 0.45,
-                                ),
-                                color: scheme.primary,
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          LevelUnlocks.nextUnlockLabel(safeLevel),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FutureBuilder<_JourneySnapshot>(
-                    future: _journeySnapshotFuture,
-                    builder: (context, snapshot) {
-                      final data =
-                          snapshot.data ??
-                          const _JourneySnapshot(
-                            earnedBadges: 0,
-                            sparksLit: 0,
-                            bestStreak: 0,
-                            weeklyDone: 0,
-                            weeklyTarget: 0,
-                            recentDailyCounts: <int>[0, 0, 0, 0, 0, 0, 0],
-                          );
-                      final todayCount = data.safeRecentDailyCounts.isNotEmpty
-                          ? data.safeRecentDailyCounts.last
-                          : 0;
-                      final weeklyRemaining =
-                          data.safeWeeklyTarget - data.safeWeeklyDone;
-                      final nextStepMessage =
-                          data.safeWeeklyTarget > 0 && weeklyRemaining > 0
-                          ? l10n.tr(
-                              'Complete 1 spark to move your weekly plan forward.',
-                            )
-                          : todayCount <= 0
-                          ? l10n.tr('Light your first spark today.')
-                          : l10n.tr(
-                              'Do one more spark today to keep momentum.',
-                            );
-                      final showedUpToday =
-                          data.safeRecentDailyCounts.isNotEmpty &&
-                          data.safeRecentDailyCounts.last > 0;
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _NextStepCard(
-                            message: nextStepMessage,
-                            onTap: () => Navigator.of(context).maybePop(),
-                          ),
-                          const SizedBox(height: 20),
-                          Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: _profileNeoGlassDecoration(
-                              scheme,
-                              radius: 24,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text(
-                                  l10n.tr('Your Stats'),
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const BadgesScreen(),
                                   ),
                                 ),
-                                const SizedBox(height: 20),
-                                _WeeklyProgressCard(snapshot: data),
-                                const Divider(height: 32),
-                                _SevenDaySparkCard(
-                                  dailyCounts: data.safeRecentDailyCounts,
-                                  bestStreak: data.safeBestStreak,
-                                ),
-                                const Divider(height: 32),
-                                _PersonalBestStrip(
-                                  bestStreak: data.safeBestStreak,
-                                  totalSparks: data.sparksLit,
-                                  consistencyPercent:
-                                      data.safeConsistencyPercent,
-                                ),
-                                if (showedUpToday) ...[
-                                  const SizedBox(height: 16),
-                                  const _MiniActivityFeedback(),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 20),
-                  FutureBuilder<Set<String>>(
-                    future: _earnedFuture,
-                    builder: (context, snapshot) {
-                      final earned = snapshot.data ?? <String>{};
-                      final defs = _allProfileBadges
-                          .where((badge) => earned.contains(badge.id))
-                          .toList();
-                      return Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: _profileNeoGlassDecoration(scheme),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const BadgesScreen(),
-                                ),
-                              ),
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  minHeight: 48,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      Icons.emoji_events_outlined,
-                                      color: scheme.primary,
-                                      size: 22,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        l10n.tr('Journey'),
-                                        style: theme.textTheme.titleSmall
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
-                                    ),
-                                    Icon(
-                                      Icons.chevron_right_rounded,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ],
+                                icon: const Icon(Icons.add_rounded, size: 16),
+                                label: Text(l10n.tr('Unlock first badge')),
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(48, 48),
                                 ),
                               ),
                             ),
-                            nextBadge,
-                            if (snapshot.connectionState ==
-                                ConnectionState.waiting)
-                              const Padding(
-                                padding: EdgeInsets.all(16),
-                                child: Center(
-                                  child: CircularProgressIndicator(),
-                                ),
-                              )
-                            else if (defs.isEmpty) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                l10n.tr('Your journey just started.'),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
-                                  onPressed: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const BadgesScreen(),
-                                    ),
-                                  ),
-                                  icon: const Icon(Icons.add_rounded, size: 16),
-                                  label: Text(l10n.tr('Unlock first badge')),
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(48, 48),
-                                  ),
-                                ),
-                              ),
-                            ] else ...[
-                              const SizedBox(height: 16),
-                              for (
-                                var index = 0;
-                                index < defs.length;
-                                index++
-                              ) ...[
-                                _JourneyBadgeRow(badge: defs[index]),
-                                if (index < defs.length - 1)
-                                  const Divider(height: 24),
-                              ],
+                          ] else ...[
+                            const SizedBox(height: 16),
+                            for (
+                              var index = 0;
+                              index < defs.length;
+                              index++
+                            ) ...[
+                              _JourneyBadgeRow(badge: defs[index]),
+                              if (index < defs.length - 1)
+                                const Divider(height: 24),
                             ],
                           ],
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  _buildReferralCard(theme: theme, scheme: scheme),
-                ],
-              ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: HomeCardStyle.gap),
+                _buildReferralCard(theme: theme, scheme: scheme),
+              ],
             ),
           ),
         ),
@@ -1275,34 +1219,19 @@ class _ProfileScreenState extends State<ProfileScreen>
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         return Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.alphaBlend(
-                  const Color(0xFF34D5FF).withValues(alpha: 0.12),
-                  scheme.surface,
-                ),
-                Color.alphaBlend(
-                  const Color(0xFF8B5CF6).withValues(alpha: 0.14),
-                  scheme.surface,
-                ),
-              ],
-            ),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+          decoration: HomeCardStyle.sheet(scheme),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
           child: SafeArea(
             top: false,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const SparkSheetHandle(),
                 Text(
                   context.l10n.tr('Choose avatar'),
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -1338,14 +1267,18 @@ class _ProfileScreenState extends State<ProfileScreen>
                       onTap: () => Navigator.of(sheetContext).pop(avatarPath),
                       borderRadius: BorderRadius.circular(999),
                       child: Container(
-                        width: 48,
-                        height: 48,
+                        width: 52,
+                        height: 52,
+                        padding: const EdgeInsets.all(2),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: active
-                              ? scheme.primary.withValues(alpha: 0.2)
-                              : scheme.surfaceContainerHigh,
+                          border: Border.all(
+                            color: active
+                                ? HomeCardStyle.brandForeground(scheme)
+                                : Colors.transparent,
+                            width: 2,
+                          ),
                         ),
                         child: ClipOval(
                           child: Image.asset(
@@ -1412,32 +1345,6 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
     if (!mounted) return;
     setState(() => _profileAvatar = nextAvatar);
-  }
-}
-
-class _ProfileTopIconButton extends StatelessWidget {
-  const _ProfileTopIconButton({required this.icon, required this.onTap});
-
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        splashColor: scheme.primary.withOpacity(0.08),
-        highlightColor: scheme.primary.withOpacity(0.03),
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Icon(icon, size: 18, color: scheme.onSurface.withOpacity(0.9)),
-        ),
-      ),
-    );
   }
 }
 
@@ -1511,22 +1418,14 @@ class _WeeklyProgressCard extends StatelessWidget {
                   ? context.l10n.tr('Week just started')
                   : '${snapshot.safeWeeklyDone}/${snapshot.safeWeeklyTarget}',
               style: theme.textTheme.labelLarge?.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w700,
+                color: RewardColors.foreground(scheme),
+                fontWeight: FontWeight.w800,
               ),
             ),
           ],
         ),
         const SizedBox(height: 12),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(99),
-          child: LinearProgressIndicator(
-            minHeight: 6,
-            value: progress,
-            color: scheme.primary,
-            backgroundColor: scheme.outline.withValues(alpha: 0.4),
-          ),
-        ),
+        SparkProgressBar(value: progress),
       ],
     );
   }
@@ -1541,32 +1440,28 @@ class _NextStepCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: _profileNeoGlassDecoration(
-        scheme,
-        tint: scheme.primary,
-        tintOpacity: 0.06,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+      decoration: HomeCardStyle.decoration(scheme),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.flag_outlined, size: 20, color: scheme.primary),
-              const SizedBox(width: 10),
+              const SparkIconTile(icon: Icons.flag_outlined),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   message,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurface,
                     height: 1.4,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           FilledButton.tonalIcon(
             onPressed: onTap,
             icon: const Icon(Icons.arrow_back_rounded, size: 18),
@@ -1577,11 +1472,8 @@ class _NextStepCard extends StatelessWidget {
             style: FilledButton.styleFrom(
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              backgroundColor: scheme.primaryContainer,
-              foregroundColor: scheme.onPrimaryContainer,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              backgroundColor: scheme.primary.withValues(alpha: 0.12),
+              foregroundColor: HomeCardStyle.brandForeground(scheme),
             ),
           ),
         ],
@@ -1590,52 +1482,22 @@ class _NextStepCard extends StatelessWidget {
   }
 }
 
-class _SevenDaySparkCard extends StatefulWidget {
-  const _SevenDaySparkCard({
-    required this.dailyCounts,
-    required this.bestStreak,
-  });
+class _SevenDaySparkCard extends StatelessWidget {
+  const _SevenDaySparkCard({required this.dailyCounts});
 
   final List<int> dailyCounts;
-  final int bestStreak;
-
-  @override
-  State<_SevenDaySparkCard> createState() => _SevenDaySparkCardState();
-}
-
-class _SevenDaySparkCardState extends State<_SevenDaySparkCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulseController = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1150),
-  )..repeat(reverse: true);
-
-  late final Animation<double> _pulse = CurvedAnimation(
-    parent: _pulseController,
-    curve: Curves.easeInOut,
-  );
-
-  @override
-  void dispose() {
-    _pulseController.dispose();
-    super.dispose();
-  }
-
-  String _weekdayShort(int weekday) {
-    return MaterialLocalizations.of(context).narrowWeekdays[weekday % 7];
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final values = widget.dailyCounts.length == 7
-        ? widget.dailyCounts
+    final localizations = MaterialLocalizations.of(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final values = dailyCounts.length == 7
+        ? dailyCounts
         : List<int>.filled(7, 0);
-    final maxCount = values.fold<int>(0, (max, value) {
+    final highest = values.fold<int>(1, (max, value) {
       return value > max ? value : max;
     });
-    final safeMax = maxCount <= 0 ? 1 : maxCount;
     final now = DateTime.now();
 
     return Column(
@@ -1647,80 +1509,23 @@ class _SevenDaySparkCardState extends State<_SevenDaySparkCard>
             fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 16),
-        AnimatedBuilder(
-          animation: _pulse,
-          builder: (context, _) {
-            final pulseT = _pulse.value;
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: List.generate(values.length, (index) {
-                final value = values[index];
-                final completed = value > 0;
-                final intensity = completed ? (value / safeMax) : 0.0;
-                final isToday = index == values.length - 1;
-                final day = DateTime(
-                  now.year,
-                  now.month,
-                  now.day,
-                ).subtract(Duration(days: 6 - index));
-                final dotColor = completed
-                    ? Color.alphaBlend(
-                        scheme.primary.withValues(
-                          alpha: 0.62 + (0.3 * intensity),
-                        ),
-                        scheme.surface,
-                      )
-                    : scheme.outline.withValues(alpha: 0.35);
-                return Expanded(
-                  child: Tooltip(
-                    message:
-                        '${MaterialLocalizations.of(context).formatMediumDate(day)}: $value',
-                    child: Column(
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 32,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: dotColor,
-                            borderRadius: BorderRadius.circular(9),
-                            border: isToday
-                                ? Border.all(
-                                    color: scheme.primary.withValues(
-                                      alpha: 0.65 + 0.2 * pulseT,
-                                    ),
-                                    width: 2,
-                                  )
-                                : null,
-                          ),
-                          child: completed
-                              ? const Icon(
-                                  Icons.check_rounded,
-                                  size: 15,
-                                  color: Colors.white,
-                                )
-                              : null,
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _weekdayShort(day.weekday),
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: isToday
-                                ? scheme.onSurface
-                                : scheme.onSurfaceVariant,
-                            fontWeight: isToday
-                                ? FontWeight.w700
-                                : FontWeight.w400,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
+        const SizedBox(height: 14),
+        Row(
+          children: List.generate(values.length, (index) {
+            final day = DateTime(now.year, now.month, now.day - (6 - index));
+            return Expanded(
+              child: SparkDayBar(
+                letter: localizations.narrowWeekdays[day.weekday % 7],
+                label:
+                    '${localizations.formatMediumDate(day)}: ${values[index]}',
+                fill: values[index] / highest,
+                current: index == values.length - 1,
+                riseTime: Duration(
+                  milliseconds: reduceMotion ? 0 : 450 + index * 60,
+                ),
+              ),
             );
-          },
+          }),
         ),
       ],
     );
@@ -1775,13 +1580,15 @@ class _PersonalBestStrip extends StatelessWidget {
                     Icon(
                       metric.$1,
                       size: 18,
-                      color: Theme.of(context).colorScheme.primary,
+                      color: RewardColors.foreground(
+                        Theme.of(context).colorScheme,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       metric.$3,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -1836,20 +1643,11 @@ class _JourneyBadgeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final accent = scheme.primary;
+
     return Row(
       children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: accent.withValues(alpha: 0.16),
-          ),
-          alignment: Alignment.center,
-          child: Icon(badge.icon, size: 18, color: accent),
-        ),
-        const SizedBox(width: 10),
+        SparkIconTile(icon: badge.icon, tone: RewardColors.foreground(scheme)),
+        const SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

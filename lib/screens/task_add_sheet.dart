@@ -1,51 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'dart:math';
-import 'dart:ui' show ImageFilter;
 
 import '../app_strings.dart';
-
-BoxDecoration _taskAddNeoGlassDecoration(
-  ColorScheme scheme, {
-  Color tint = const Color(0xFF34D5FF),
-  double radius = 16,
-  double tintOpacity = 0.14,
-  double surfaceOpacity = 0.94,
-  bool sheetBackground = false,
-}) {
-  final isDark = scheme.brightness == Brightness.dark;
-  final base = isDark
-      ? Color.alphaBlend(
-          Colors.black.withOpacity(0.34),
-          const Color(0xFF101827).withOpacity(surfaceOpacity),
-        )
-      : sheetBackground
-          ? Color.alphaBlend(scheme.primary.withOpacity(0.04), scheme.background)
-          : scheme.surface;
-  return BoxDecoration(
-    borderRadius: BorderRadius.circular(radius),
-    gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        Color.alphaBlend(tint.withOpacity(tintOpacity), base),
-        Color.alphaBlend(const Color(0xFF8B5CF6).withOpacity(0.08), base),
-      ],
-    ),
-    border: Border.all(
-      color: isDark
-          ? Colors.white.withOpacity(0.08)
-          : scheme.outline.withOpacity(0.35),
-    ),
-    boxShadow: [
-      BoxShadow(
-        color: Colors.black.withOpacity(isDark ? 0.2 : 0.06),
-        blurRadius: 22,
-        offset: const Offset(0, 10),
-      ),
-    ],
-  );
-}
+import '../theme/home_card_style.dart';
+import '../theme/task_category_style.dart';
+import '../theme/reward_colors.dart';
+import '../widgets/spark_ui.dart';
 
 class TaskAddSheetCreatorPack {
   const TaskAddSheetCreatorPack({
@@ -222,9 +183,7 @@ class _TaskAddSheetState extends State<TaskAddSheet>
     _emitCtaEvent('tapped');
     final title = _controller.text.trim();
     if (title.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.tr('Enter a task title.'))),
       );
       return;
@@ -267,7 +226,6 @@ class _TaskAddSheetState extends State<TaskAddSheet>
     final entry = OverlayEntry(
       builder: (overlayContext) {
         final scheme = Theme.of(overlayContext).colorScheme;
-        final isDark = Theme.of(overlayContext).brightness == Brightness.dark;
         return IgnorePointer(
           child: Material(
             type: MaterialType.transparency,
@@ -290,7 +248,7 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                             painter: _MiniConfettiBurstPainter(
                               t: t,
                               primary: scheme.primary,
-                              accent: scheme.secondary,
+                              accent: RewardColors.accent(scheme),
                             ),
                           ),
                           Transform.scale(
@@ -300,28 +258,7 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                               height: 66,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                gradient: LinearGradient(
-                                  colors: [
-                                    scheme.primary.withOpacity(
-                                      isDark ? 0.95 : 0.85,
-                                    ),
-                                    scheme.secondary.withOpacity(
-                                      isDark ? 0.95 : 0.82,
-                                    ),
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: scheme.primary.withOpacity(
-                                      isDark ? 0.4 : 0.28,
-                                    ),
-                                    blurRadius: 22,
-                                    spreadRadius: 1,
-                                    offset: const Offset(0, 6),
-                                  ),
-                                ],
+                                color: scheme.primary,
                               ),
                               child: const Icon(
                                 Icons.bolt_rounded,
@@ -523,7 +460,6 @@ class _TaskAddSheetState extends State<TaskAddSheet>
     final media = MediaQuery.of(context);
     final bottomInset = media.viewInsets.bottom;
     final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final canUpsell =
         !widget.canAddTask &&
         !widget.premiumActive &&
@@ -538,36 +474,12 @@ class _TaskAddSheetState extends State<TaskAddSheet>
       constraints: BoxConstraints(maxHeight: maxSheetHeight),
       child: Container(
         padding: EdgeInsets.fromLTRB(16, 12, 16, 16 + bottomInset),
-        decoration:
-            _taskAddNeoGlassDecoration(
-              scheme,
-              tint: const Color(0xFF34D5FF),
-              radius: 22,
-              tintOpacity: 0.14,
-              surfaceOpacity: isDark ? 0.98 : 0.98,
-              sheetBackground: true,
-            ).copyWith(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(22),
-              ),
-            ),
+        decoration: HomeCardStyle.sheet(scheme),
         child: SafeArea(
           top: false,
           child: Column(
             children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 5,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: (isDark
-                        ? Colors.white.withOpacity(0.2)
-                        : scheme.onSurface.withOpacity(0.18)),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
+              const SparkSheetHandle(),
               Expanded(
                 child: SingleChildScrollView(
                   physics: const BouncingScrollPhysics(),
@@ -575,32 +487,14 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: _taskAddNeoGlassDecoration(
-                          scheme,
-                          tint: const Color(0xFF34D5FF),
-                          radius: 18,
-                          tintOpacity: 0.1,
-                          surfaceOpacity: isDark ? 0.94 : 0.96,
-                        ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: _taskAddNeoGlassDecoration(
-                                scheme,
-                                tint: const Color(0xFF8B5CF6),
-                                radius: 14,
-                                tintOpacity: 0.14,
-                                surfaceOpacity: 0.92,
-                              ),
-                              child: Icon(
-                                Icons.add_task_rounded,
-                                color: scheme.primary,
-                              ),
+                            const SparkIconTile(
+                              icon: Icons.add_task_rounded,
+                              size: 48,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -609,21 +503,17 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                 children: [
                                   Text(
                                     l10n.tr('Create a task'),
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                          color: isDark
-                                              ? Colors.white.withOpacity(0.95)
-                                              : scheme.onSurface,
-                                        ),
+                                    style: theme.textTheme.titleLarge?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.3,
+                                      color: scheme.onSurface,
+                                    ),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
                                     l10n.tr('Small wins -> Big change.'),
                                     style: theme.textTheme.bodySmall?.copyWith(
-                                      color: isDark
-                                          ? Colors.white.withOpacity(0.62)
-                                          : scheme.onSurfaceVariant,
+                                      color: scheme.onSurfaceVariant,
                                     ),
                                   ),
                                   const SizedBox(height: 10),
@@ -637,14 +527,13 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                         horizontal: 10,
                                         vertical: 4,
                                       ),
-                                      decoration: _taskAddNeoGlassDecoration(
-                                        scheme,
-                                        tint: canUpsell
-                                            ? const Color(0xFF8B5CF6)
-                                            : const Color(0xFF34D5FF),
-                                        radius: 999,
-                                        tintOpacity: canUpsell ? 0.18 : 0.08,
-                                        surfaceOpacity: 0.9,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                        color: scheme.primary.withOpacity(
+                                          canUpsell ? 0.16 : 0.10,
+                                        ),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
@@ -653,20 +542,14 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                             child: Text(
                                               widget.addLimitLabel,
                                               overflow: TextOverflow.ellipsis,
-                                              style: theme.textTheme.bodySmall?.copyWith(
-                                                color: canUpsell
-                                                    ? scheme.primary
-                                                    : (isDark
-                                                          ? Colors.white
-                                                                .withOpacity(
-                                                                  widget.canAddTask
-                                                                      ? 0.72
-                                                                      : 0.58,
-                                                                )
-                                                          : scheme
-                                                                .onSurfaceVariant),
-                                                fontWeight: FontWeight.w700,
-                                              ),
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    color:
+                                                        HomeCardStyle.brandForeground(
+                                                          scheme,
+                                                        ),
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
                                             ),
                                           ),
                                           if (canUpsell) ...[
@@ -674,7 +557,10 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                             Icon(
                                               Icons.arrow_forward_rounded,
                                               size: 14,
-                                              color: scheme.primary,
+                                              color:
+                                                  HomeCardStyle.brandForeground(
+                                                    scheme,
+                                                  ),
                                             ),
                                           ],
                                         ],
@@ -689,68 +575,32 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                       ),
                       const SizedBox(height: 14),
                       Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: _taskAddNeoGlassDecoration(
-                          scheme,
-                          tint: const Color(0xFF8B5CF6),
-                          radius: 16,
-                          tintOpacity: 0.1,
-                          surfaceOpacity: isDark ? 0.94 : 0.96,
-                        ),
+                        padding: const EdgeInsets.all(18),
+                        decoration: HomeCardStyle.decoration(scheme),
                         child: Column(
                           children: [
                             TextField(
                               controller: _controller,
                               textInputAction: TextInputAction.done,
-                              style: TextStyle(
-                                color: isDark
-                                    ? Colors.white.withOpacity(0.95)
-                                    : scheme.onSurface,
-                              ),
+                              style: TextStyle(color: scheme.onSurface),
                               decoration: InputDecoration(
-                                labelText: l10n.tr('What do you want to improve today?'),
+                                labelText: l10n.tr(
+                                  'What do you want to improve today?',
+                                ),
                                 labelStyle: TextStyle(
-                                  color: isDark
-                                      ? Colors.white.withOpacity(0.62)
-                                      : scheme.onSurfaceVariant,
+                                  height: 1.35,
+                                  color: scheme.onSurfaceVariant,
                                   fontWeight: FontWeight.w600,
                                 ),
-                                hintText: _hintExample,
+                                hintText: l10n.tr(_hintExample),
                                 hintStyle: TextStyle(
-                                  color: isDark
-                                      ? Colors.white.withOpacity(0.4)
-                                      : scheme.onSurfaceVariant.withOpacity(
-                                          0.6,
-                                        ),
+                                  color: scheme.onSurfaceVariant.withOpacity(
+                                    0.6,
+                                  ),
                                 ),
-                                filled: true,
-                                fillColor: isDark
-                                    ? const Color(0xFF0A111D)
-                                    : scheme.surface,
                                 prefixIcon: Icon(
                                   Icons.edit_note_rounded,
-                                  color: isDark
-                                      ? Colors.white.withOpacity(0.6)
-                                      : scheme.onSurfaceVariant,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(
-                                    color: Colors.white.withOpacity(0.08),
-                                  ),
-                                ),
-                                enabledBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(
-                                    color: Colors.white.withOpacity(0.08),
-                                  ),
-                                ),
-                                focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                  borderSide: BorderSide(
-                                    color: scheme.primary,
-                                    width: 1.5,
-                                  ),
+                                  color: scheme.onSurfaceVariant,
                                 ),
                               ),
                               onSubmitted: (_) =>
@@ -785,18 +635,8 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                             12,
                                             10,
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: isDark
-                                                ? const Color(0xFF0A111D)
-                                                : scheme.surface,
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                            border: Border.all(
-                                              color: Colors.white.withOpacity(
-                                                0.08,
-                                              ),
-                                            ),
+                                          decoration: HomeCardStyle.inset(
+                                            scheme,
                                           ),
                                           child: Column(
                                             crossAxisAlignment:
@@ -808,12 +648,7 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                                     .textTheme
                                                     .labelMedium
                                                     ?.copyWith(
-                                                      color: isDark
-                                                          ? Colors.white
-                                                                .withOpacity(
-                                                                  0.8,
-                                                                )
-                                                          : scheme.onSurface,
+                                                      color: scheme.onSurface,
                                                       fontWeight:
                                                           FontWeight.w600,
                                                     ),
@@ -828,9 +663,6 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                                     label: l10n.tr('Chill'),
                                                     selected:
                                                         _difficulty == 'easy',
-                                                    accent: const Color(
-                                                      0xFF14B8A6,
-                                                    ),
                                                     onTap: () {
                                                       HapticFeedback.selectionClick();
                                                       setState(
@@ -844,9 +676,6 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                                     label: l10n.tr('Focus'),
                                                     selected:
                                                         _difficulty == 'medium',
-                                                    accent: const Color(
-                                                      0xFF3B82F6,
-                                                    ),
                                                     onTap: () {
                                                       HapticFeedback.selectionClick();
                                                       setState(
@@ -860,9 +689,6 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                                     label: l10n.tr('Beast'),
                                                     selected:
                                                         _difficulty == 'hard',
-                                                    accent: const Color(
-                                                      0xFFF97316,
-                                                    ),
                                                     onTap: () {
                                                       HapticFeedback.selectionClick();
                                                       setState(
@@ -901,14 +727,8 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                         const SizedBox(height: 12),
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: _taskAddNeoGlassDecoration(
-                            scheme,
-                            tint: const Color(0xFF34D5FF),
-                            radius: 14,
-                            tintOpacity: 0.08,
-                            surfaceOpacity: isDark ? 0.94 : 0.96,
-                          ),
+                          padding: const EdgeInsets.all(18),
+                          decoration: HomeCardStyle.decoration(scheme),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -917,18 +737,16 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                   l10n.tr('Task Packs'),
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
-                                    color: isDark
-                                        ? Colors.white.withOpacity(0.94)
-                                        : scheme.onSurface,
+                                    color: scheme.onSurface,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  l10n.tr('Focus, Sleep, Stress packs in one tap.'),
+                                  l10n.tr(
+                                    'Focus, Sleep, Stress packs in one tap.',
+                                  ),
                                   style: theme.textTheme.bodySmall?.copyWith(
-                                    color: isDark
-                                        ? Colors.white.withOpacity(0.62)
-                                        : scheme.onSurfaceVariant,
+                                    color: scheme.onSurfaceVariant,
                                   ),
                                 ),
                                 const SizedBox(height: 10),
@@ -936,38 +754,23 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                   spacing: 8,
                                   runSpacing: 8,
                                   children: [
-                                    _GradientChip(
+                                    _ToneChip(
                                       label: l10n.tr('Focus Pack'),
-                                      colors: _chipGradient(
-                                        scheme,
-                                        isDark: isDark,
-                                        key: 'focus_pack',
-                                        selected: false,
-                                      ),
+                                      tone: _chipTone(scheme, 'focus_pack'),
                                       onTap: _packBusy
                                           ? null
                                           : () => _handlePackApply('focus'),
                                     ),
-                                    _GradientChip(
+                                    _ToneChip(
                                       label: l10n.tr('Sleep Pack'),
-                                      colors: _chipGradient(
-                                        scheme,
-                                        isDark: isDark,
-                                        key: 'sleep_pack',
-                                        selected: false,
-                                      ),
+                                      tone: _chipTone(scheme, 'sleep_pack'),
                                       onTap: _packBusy
                                           ? null
                                           : () => _handlePackApply('sleep'),
                                     ),
-                                    _GradientChip(
+                                    _ToneChip(
                                       label: l10n.tr('Stress Pack'),
-                                      colors: _chipGradient(
-                                        scheme,
-                                        isDark: isDark,
-                                        key: 'stress_pack',
-                                        selected: false,
-                                      ),
+                                      tone: _chipTone(scheme, 'stress_pack'),
                                       onTap: _packBusy
                                           ? null
                                           : () => _handlePackApply('stress'),
@@ -979,22 +782,20 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                   widget.onApplyCreatorPack != null) ...[
                                 if (widget.onApplyPack != null)
                                   const SizedBox(height: 12),
-                                  Text(
-                                    l10n.tr('Creator Packs'),
+                                Text(
+                                  l10n.tr('Creator Packs'),
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
-                                    color: isDark
-                                        ? Colors.white.withOpacity(0.94)
-                                        : scheme.onSurface,
+                                    color: scheme.onSurface,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
-                                  Text(
-                                    l10n.tr('Discover, rate, and save creator-made packs.'),
+                                Text(
+                                  l10n.tr(
+                                    'Discover, rate, and save creator-made packs.',
+                                  ),
                                   style: theme.textTheme.bodySmall?.copyWith(
-                                    color: isDark
-                                        ? Colors.white.withOpacity(0.62)
-                                        : scheme.onSurfaceVariant,
+                                    color: scheme.onSurfaceVariant,
                                   ),
                                 ),
                                 const SizedBox(height: 10),
@@ -1002,60 +803,36 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                   spacing: 8,
                                   runSpacing: 8,
                                   children: [
-                                    _GradientChip(
+                                    _ToneChip(
                                       label: l10n.tr('Popular'),
                                       selected:
                                           _creatorPackFilter ==
                                           _CreatorPackMarketplaceFilter.popular,
-                                      colors: _chipGradient(
-                                        scheme,
-                                        isDark: isDark,
-                                        key: 'focus_pack',
-                                        selected:
-                                            _creatorPackFilter ==
-                                            _CreatorPackMarketplaceFilter
-                                                .popular,
-                                      ),
+                                      tone: _chipTone(scheme, 'focus_pack'),
                                       onTap: () => setState(() {
                                         _creatorPackFilter =
                                             _CreatorPackMarketplaceFilter
                                                 .popular;
                                       }),
                                     ),
-                                    _GradientChip(
+                                    _ToneChip(
                                       label: l10n.tr('New'),
                                       selected:
                                           _creatorPackFilter ==
                                           _CreatorPackMarketplaceFilter.newest,
-                                      colors: _chipGradient(
-                                        scheme,
-                                        isDark: isDark,
-                                        key: 'sleep_pack',
-                                        selected:
-                                            _creatorPackFilter ==
-                                            _CreatorPackMarketplaceFilter
-                                                .newest,
-                                      ),
+                                      tone: _chipTone(scheme, 'sleep_pack'),
                                       onTap: () => setState(() {
                                         _creatorPackFilter =
                                             _CreatorPackMarketplaceFilter
                                                 .newest;
                                       }),
                                     ),
-                                    _GradientChip(
+                                    _ToneChip(
                                       label: l10n.tr('For you'),
                                       selected:
                                           _creatorPackFilter ==
                                           _CreatorPackMarketplaceFilter.forYou,
-                                      colors: _chipGradient(
-                                        scheme,
-                                        isDark: isDark,
-                                        key: 'stress_pack',
-                                        selected:
-                                            _creatorPackFilter ==
-                                            _CreatorPackMarketplaceFilter
-                                                .forYou,
-                                      ),
+                                      tone: _chipTone(scheme, 'stress_pack'),
                                       onTap: () => setState(() {
                                         _creatorPackFilter =
                                             _CreatorPackMarketplaceFilter
@@ -1107,14 +884,8 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                         if (widget.onGenerateAi != null) ...[
                           Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: _taskAddNeoGlassDecoration(
-                              scheme,
-                              tint: const Color(0xFF8B5CF6),
-                              radius: 14,
-                              tintOpacity: 0.11,
-                              surfaceOpacity: isDark ? 0.93 : 0.95,
-                            ),
+                            padding: const EdgeInsets.all(18),
+                            decoration: HomeCardStyle.decoration(scheme),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -1122,18 +893,18 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                   children: [
                                     Icon(
                                       Icons.auto_awesome_rounded,
-                                      color: const Color(0xFF8B5CF6),
+                                      color: HomeCardStyle.brandForeground(
+                                        scheme,
+                                      ),
                                       size: 18,
                                     ),
                                     const SizedBox(width: 8),
                                     Text(
-                                      'AI Coach',
+                                      l10n.tr('AI Coach'),
                                       style: theme.textTheme.titleSmall
                                           ?.copyWith(
                                             fontWeight: FontWeight.w700,
-                                            color: isDark
-                                                ? Colors.white.withOpacity(0.94)
-                                                : scheme.onSurface,
+                                            color: scheme.onSurface,
                                           ),
                                     ),
                                   ],
@@ -1141,19 +912,19 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                 const SizedBox(height: 4),
                                 Text(
                                   widget.premiumActive
-                                      ? 'Generate personalized daily sparks in one tap.'
-                                      : 'Create smart habits for you.',
+                                      ? l10n.tr(
+                                          'Generate personalized daily sparks in one tap.',
+                                        )
+                                      : l10n.tr('Create smart habits for you.'),
                                   style: theme.textTheme.bodySmall?.copyWith(
-                                    color: isDark
-                                        ? Colors.white.withOpacity(0.65)
-                                        : scheme.onSurfaceVariant,
+                                    color: scheme.onSurfaceVariant,
                                   ),
                                 ),
                                 const SizedBox(height: 10),
                                 _AiCoachPreview(
-                                  lines: const [
-                                    'Drink water every 2h \uD83D\uDCA7',
-                                    '5-min stretch at night \uD83C\uDF19',
+                                  lines: [
+                                    '${l10n.tr('Drink water every 2h')} \uD83D\uDCA7',
+                                    '${l10n.tr('5-min stretch at night')} \uD83C\uDF19',
                                   ],
                                 ),
                                 const SizedBox(height: 10),
@@ -1173,15 +944,13 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                                           ),
                                     label: Text(
                                       widget.premiumActive
-                                          ? 'Generate with AI'
+                                          ? l10n.tr('Generate with AI')
                                           : l10n.tr('Try Premium'),
                                     ),
                                     style: ElevatedButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(
-                                        vertical: 11,
+                                        vertical: 14,
                                       ),
-                                      backgroundColor: const Color(0xFF8B5CF6),
-                                      foregroundColor: Colors.white,
                                     ),
                                   ),
                                 ),
@@ -1192,12 +961,10 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                         ],
                         if (widget.onGenerateAiMood != null) ...[
                           Text(
-                            'How are you feeling?',
+                            l10n.tr('How are you feeling?'),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w600,
-                              color: isDark
-                                  ? Colors.white.withOpacity(0.9)
-                                  : scheme.onSurface,
+                              color: scheme.onSurface,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -1205,38 +972,23 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                             spacing: 8,
                             runSpacing: 8,
                             children: [
-                              _GradientChip(
-                                label: 'Feeling stressed',
-                                colors: _chipGradient(
-                                  scheme,
-                                  isDark: isDark,
-                                  key: 'stressed',
-                                  selected: false,
-                                ),
+                              _ToneChip(
+                                label: l10n.tr('Mood chip: Feeling stressed'),
+                                tone: _chipTone(scheme, 'stressed'),
                                 onTap: widget.premiumActive
                                     ? () => _handleMoodGenerate('stressed')
                                     : null,
                               ),
-                              _GradientChip(
-                                label: 'Low energy',
-                                colors: _chipGradient(
-                                  scheme,
-                                  isDark: isDark,
-                                  key: 'low_energy',
-                                  selected: false,
-                                ),
+                              _ToneChip(
+                                label: l10n.tr('Mood chip: Low energy'),
+                                tone: _chipTone(scheme, 'low_energy'),
                                 onTap: widget.premiumActive
                                     ? () => _handleMoodGenerate('low_energy')
                                     : null,
                               ),
-                              _GradientChip(
-                                label: 'Need focus',
-                                colors: _chipGradient(
-                                  scheme,
-                                  isDark: isDark,
-                                  key: 'focus',
-                                  selected: false,
-                                ),
+                              _ToneChip(
+                                label: l10n.tr('Mood chip: Need focus'),
+                                tone: _chipTone(scheme, 'focus'),
                                 onTap: widget.premiumActive
                                     ? () => _handleMoodGenerate('focus')
                                     : null,
@@ -1248,9 +1000,7 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                             Text(
                               l10n.tr('AI mood tasks are Premium only.'),
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: isDark
-                                    ? Colors.white.withOpacity(0.5)
-                                    : scheme.onSurfaceVariant,
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -1267,15 +1017,10 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                               'calm',
                               'health',
                             ])
-                              _GradientChip(
-                                label: c.toUpperCase(),
+                              _ToneChip(
+                                label: l10n.categoryBadgeLabel(c),
                                 selected: _category == c,
-                                colors: _chipGradient(
-                                  scheme,
-                                  isDark: isDark,
-                                  key: c,
-                                  selected: _category == c,
-                                ),
+                                tone: _chipTone(scheme, c),
                                 onTap: () => setState(() {
                                   _category = c;
                                 }),
@@ -1285,9 +1030,9 @@ class _TaskAddSheetState extends State<TaskAddSheet>
                         const SizedBox(height: 12),
                         SizedBox(
                           width: double.infinity,
-                          child: _PrimaryGradientButton(
-                            label: widget.ctaLabel,
-                            subtitle: widget.ctaSubtitle,
+                          child: _PrimaryActionButton(
+                            label: l10n.tr(widget.ctaLabel),
+                            subtitle: l10n.tr(widget.ctaSubtitle),
                             icon: Icons.bolt_rounded,
                             onTap: widget.canAddTask ? _handleAdd : null,
                           ),
@@ -1313,17 +1058,10 @@ class _MiniSuccessBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      decoration: _taskAddNeoGlassDecoration(
-        scheme,
-        tint: const Color(0xFF34D5FF),
-        radius: 16,
-        tintOpacity: 0.16,
-        surfaceOpacity: isDark ? 0.94 : 0.96,
-      ),
+      decoration: HomeCardStyle.decoration(scheme),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1333,7 +1071,7 @@ class _MiniSuccessBanner extends StatelessWidget {
             message,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white.withOpacity(0.95) : scheme.onSurface,
+              color: scheme.onSurface,
             ),
           ),
         ],
@@ -1350,18 +1088,11 @@ class _AiCoachPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-      decoration: _taskAddNeoGlassDecoration(
-        scheme,
-        tint: const Color(0xFF8B5CF6),
-        radius: 10,
-        tintOpacity: 0.1,
-        surfaceOpacity: isDark ? 0.88 : 0.92,
-      ),
+      decoration: HomeCardStyle.inset(scheme),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1369,9 +1100,7 @@ class _AiCoachPreview extends StatelessWidget {
             context.l10n.tr('Example sparks'),
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               fontWeight: FontWeight.w700,
-              color: isDark
-                  ? Colors.white.withOpacity(0.72)
-                  : scheme.onSurfaceVariant,
+              color: scheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 6),
@@ -1383,16 +1112,14 @@ class _AiCoachPreview extends StatelessWidget {
                   Icon(
                     Icons.auto_awesome_rounded,
                     size: 13,
-                    color: const Color(0xFF8B5CF6).withOpacity(0.9),
+                    color: HomeCardStyle.brandForeground(scheme),
                   ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       line,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: isDark
-                            ? Colors.white.withOpacity(0.86)
-                            : scheme.onSurface,
+                        color: scheme.onSurface,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -1463,61 +1190,18 @@ class _MiniConfettiBurstPainter extends CustomPainter {
   }
 }
 
-List<Color> _chipGradient(
-  ColorScheme scheme, {
-  required bool isDark,
-  required String key,
-  required bool selected,
-}) {
-  Color base;
+Color _chipTone(ColorScheme scheme, String key) {
   switch (key) {
-    case 'mind':
-      base = const Color(0xFF8B5CF6);
-      break;
-    case 'body':
-      base = const Color(0xFFF97316);
-      break;
-    case 'growth':
-      base = const Color(0xFF22C55E);
-      break;
-    case 'calm':
-      base = const Color(0xFF06B6D4);
-      break;
-    case 'health':
-      base = const Color(0xFF3B82F6);
-      break;
-    case 'stressed':
-      base = const Color(0xFFF43F5E);
-      break;
-    case 'low_energy':
-      base = const Color(0xFF38BDF8);
-      break;
     case 'focus':
-      base = const Color(0xFF60A5FA);
-      break;
     case 'focus_pack':
-      base = const Color(0xFF3B82F6);
-      break;
-    case 'sleep_pack':
-      base = const Color(0xFF6366F1);
-      break;
+      return TaskCategoryStyle.tone(scheme, 'growth');
+    case 'low_energy':
+      return TaskCategoryStyle.tone(scheme, 'body');
+    case 'stressed':
     case 'stress_pack':
-      base = const Color(0xFF14B8A6);
-      break;
+      return TaskCategoryStyle.tone(scheme, 'calm');
     default:
-      base = scheme.primary;
-  }
-
-  if (isDark) {
-    return [
-      base.withOpacity(selected ? 0.2 : 0.12),
-      base.withOpacity(selected ? 0.15 : 0.08),
-    ];
-  } else {
-    return [
-      base.withOpacity(selected ? 0.25 : 0.15),
-      base.withOpacity(selected ? 0.2 : 0.1),
-    ];
+      return TaskCategoryStyle.tone(scheme, key);
   }
 }
 
@@ -1531,7 +1215,6 @@ class _DurationSliderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     const minMinutes = 5;
     const maxMinutes = 30;
     final normalized = ((minutes - minMinutes) / (maxMinutes - minMinutes))
@@ -1539,22 +1222,14 @@ class _DurationSliderCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: _taskAddNeoGlassDecoration(
-        scheme,
-        tint: const Color(0xFF34D5FF),
-        radius: 12,
-        tintOpacity: 0.1,
-        surfaceOpacity: isDark ? 0.9 : 0.94,
-      ),
+      decoration: HomeCardStyle.inset(scheme),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Text(
             context.l10n.tr('How long will it take?'),
             style: theme.textTheme.labelMedium?.copyWith(
-              color: isDark
-                  ? Colors.white.withOpacity(0.8)
-                  : scheme.onSurfaceVariant,
+              color: scheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -1563,7 +1238,7 @@ class _DurationSliderCard extends StatelessWidget {
             '⏱ $minutes ${context.l10n.tr('minutes')}',
             textAlign: TextAlign.center,
             style: theme.textTheme.titleSmall?.copyWith(
-              color: isDark ? Colors.white.withOpacity(0.95) : scheme.onSurface,
+              color: scheme.onSurface,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -1596,33 +1271,13 @@ class _DurationSliderCard extends StatelessWidget {
                         height: 28,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Color.alphaBlend(
-                                const Color(0xFF34D5FF).withOpacity(0.2),
-                                isDark
-                                    ? const Color(0xFF1A2B45)
-                                    : scheme.primary.withOpacity(0.12),
-                              ),
-                              Color.alphaBlend(
-                                const Color(0xFF8B5CF6).withOpacity(0.2),
-                                isDark
-                                    ? const Color(0xFF1A2B45)
-                                    : scheme.primary.withOpacity(0.12),
-                              ),
-                            ],
-                          ),
+                          color: scheme.primary.withOpacity(0.14),
                           borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: Colors.white.withOpacity(0.14),
-                          ),
                         ),
                         child: Text(
                           '$minutes min',
                           style: theme.textTheme.labelSmall?.copyWith(
-                            color: isDark
-                                ? Colors.white.withOpacity(0.92)
-                                : scheme.primary,
+                            color: HomeCardStyle.brandForeground(scheme),
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -1632,7 +1287,7 @@ class _DurationSliderCard extends StatelessWidget {
                       top: 22,
                       child: SliderTheme(
                         data: SliderTheme.of(context).copyWith(
-                          trackHeight: 5,
+                          trackHeight: 8,
                           thumbShape: const RoundSliderThumbShape(
                             enabledThumbRadius: 8,
                           ),
@@ -1646,8 +1301,7 @@ class _DurationSliderCard extends StatelessWidget {
                           max: maxMinutes.toDouble(),
                           divisions: maxMinutes - minMinutes,
                           activeColor: scheme.primary,
-                          inactiveColor: scheme.surfaceContainerHighest
-                              .withOpacity(0.6),
+                          inactiveColor: scheme.primary.withOpacity(0.16),
                           onChanged: onChanged,
                         ),
                       ),
@@ -1680,44 +1334,15 @@ class _CreatorPackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final colors = _chipGradient(
-      scheme,
-      isDark: isDark,
-      key: pack.toneKey,
-      selected: false,
-    );
-
-    final cardDecoration = _taskAddNeoGlassDecoration(
-      scheme,
-      tint: colors.first,
-      radius: 12,
-      tintOpacity: 0.16,
-      surfaceOpacity: isDark ? 0.9 : 0.93,
-    );
-    final ratingColor = isDark
-        ? const Color(0xFFF59E0B)
-        : const Color(0xFF9A5700);
+    final ratingColor = RewardColors.foreground(scheme);
 
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: HomeCardStyle.innerBorderRadius,
       onTap: onTap,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(10, 9, 10, 10),
-        decoration: isDark
-            ? cardDecoration
-            : cardDecoration.copyWith(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color.alphaBlend(colors.first.withOpacity(0.10), scheme.surface),
-                    scheme.surface,
-                  ],
-                ),
-                border: Border.all(color: scheme.outline.withOpacity(0.55)),
-              ),
+        padding: const EdgeInsets.all(14),
+        decoration: HomeCardStyle.inset(scheme),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1728,9 +1353,7 @@ class _CreatorPackTile extends StatelessWidget {
                     context.l10n.tr(pack.title),
                     style: theme.textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w700,
-                      color: isDark
-                          ? Colors.white.withOpacity(0.92)
-                          : scheme.onSurface,
+                      color: scheme.onSurface,
                     ),
                   ),
                 ),
@@ -1741,18 +1364,15 @@ class _CreatorPackTile extends StatelessWidget {
                       horizontal: 6,
                       vertical: 2,
                     ),
-                    decoration: _taskAddNeoGlassDecoration(
-                      scheme,
-                      tint: const Color(0xFF8B5CF6),
-                      radius: 999,
-                      tintOpacity: 0.24,
-                      surfaceOpacity: 0.9,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      color: scheme.primary.withOpacity(0.14),
                     ),
                     child: Text(
                       context.l10n.tr('NEW'),
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : scheme.onPrimaryContainer,
+                        color: HomeCardStyle.brandForeground(scheme),
                       ),
                     ),
                   ),
@@ -1766,11 +1386,7 @@ class _CreatorPackTile extends StatelessWidget {
                           ? Icons.bookmark_rounded
                           : Icons.bookmark_border_rounded,
                       size: 18,
-                      color: pack.isSaved
-                          ? ratingColor
-                          : (isDark
-                                ? Colors.white.withOpacity(0.86)
-                                : scheme.onSurface),
+                      color: pack.isSaved ? ratingColor : scheme.onSurface,
                     ),
                   ),
                 ),
@@ -1785,63 +1401,73 @@ class _CreatorPackTile extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: isDark
-                    ? Colors.white.withOpacity(0.64)
-                    : scheme.onSurfaceVariant,
+                color: scheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 8),
             Row(
               children: [
-                Icon(
-                  Icons.star_rounded,
-                  size: 14,
-                  color: ratingColor,
-                ),
-                const SizedBox(width: 3),
-                Text(
-                  '${pack.rating.toStringAsFixed(1)} (${pack.ratingCount})',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: isDark
-                        ? Colors.white.withOpacity(0.88)
-                        : scheme.onSurface,
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.star_rounded,
+                            size: 14,
+                            color: ratingColor,
+                          ),
+                          const SizedBox(width: 3),
+                          Text(
+                            '${pack.rating.toStringAsFixed(1)} (${pack.ratingCount})',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.south_west_rounded,
+                            size: 13,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 3),
+                          Flexible(
+                            child: Text(
+                              '${pack.installs} ${context.l10n.tr('saved')}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(
-                  Icons.south_west_rounded,
-                  size: 13,
-                  color: isDark
-                      ? Colors.white.withOpacity(0.75)
-                      : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 3),
-                Text(
-                  '${pack.installs} ${context.l10n.tr('saved')}',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: isDark
-                        ? Colors.white.withOpacity(0.72)
-                        : scheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const Spacer(),
                 if (!pack.isUnlocked)
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 4,
                     ),
-                    decoration: _taskAddNeoGlassDecoration(
-                      scheme,
-                      tint: const Color(0xFF34D5FF),
-                      radius: 999,
-                      tintOpacity: 0.1,
-                      surfaceOpacity: 0.9,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      color: scheme.onSurface.withOpacity(0.08),
                     ),
                     child: Text(
-                      'Lv ${pack.requiredLevel}',
+                      context.l10n.trf('Lv {level}', {
+                        'level': pack.requiredLevel,
+                      }),
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: scheme.onSurfaceVariant,
@@ -1857,30 +1483,24 @@ class _CreatorPackTile extends StatelessWidget {
                         horizontal: 8,
                         vertical: 4,
                       ),
-                      decoration: _taskAddNeoGlassDecoration(
-                        scheme,
-                        tint: const Color(0xFF8B5CF6),
-                        radius: 999,
-                        tintOpacity: 0.22,
-                        surfaceOpacity: 0.9,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: scheme.primary.withOpacity(0.14),
                       ),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.add_circle_outline_rounded,
                             size: 14,
-                            color: isDark
-                                ? Colors.white.withOpacity(0.94)
-                                : scheme.primary,
+                            color: scheme.primary,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             context.l10n.tr('Add'),
                             style: theme.textTheme.labelSmall?.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: isDark
-                                  ? Colors.white.withOpacity(0.94)
-                                  : scheme.primary,
+                              color: scheme.primary,
                             ),
                           ),
                         ],
@@ -1890,14 +1510,13 @@ class _CreatorPackTile extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   context.l10n.tr('Your rating'),
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: isDark
-                        ? Colors.white.withOpacity(0.7)
-                        : scheme.onSurfaceVariant,
+                    color: scheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1930,68 +1549,49 @@ class _CreatorPackTile extends StatelessWidget {
   }
 }
 
-class _GradientChip extends StatelessWidget {
-  const _GradientChip({
+class _ToneChip extends StatelessWidget {
+  const _ToneChip({
     required this.label,
-    required this.colors,
+    required this.tone,
     this.selected = false,
     this.onTap,
   });
 
   final String label;
-  final List<Color> colors;
+  final Color tone;
   final bool selected;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final glowColor = colors.first;
-    final chipSurface = AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration:
-          _taskAddNeoGlassDecoration(
-            scheme,
-            tint: glowColor,
-            radius: 999,
-            tintOpacity: selected ? 0.22 : 0.12,
-            surfaceOpacity: isDark ? 0.88 : 0.92,
-          ).copyWith(
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withOpacity(selected ? 0.22 : 0.12)
-                  : (selected ? scheme.primary : scheme.outline)
-                        .withOpacity(selected ? 0.6 : 0.4),
-              width: selected ? 1.2 : 1,
-            ),
-          ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-          color: isDark ? Colors.white.withOpacity(0.9) : scheme.onSurface,
-        ),
-      ),
-    );
-
-    return AnimatedScale(
-      scale: selected ? 1.03 : 1.0,
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Semantics(
+      selected: selected,
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: selected
-              ? BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: chipSurface,
-                )
-              : chipSurface,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            color: selected
+                ? tone.withOpacity(0.14)
+                : scheme.onSurface.withOpacity(0.05),
+            border: Border.all(
+              color: selected ? tone : Colors.transparent,
+              width: 1.5,
+            ),
+          ),
+          child: Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: selected ? tone : scheme.onSurface,
+            ),
+          ),
         ),
       ),
     );
@@ -2003,65 +1603,25 @@ class _DifficultyOptionChip extends StatelessWidget {
     required this.emoji,
     required this.label,
     required this.selected,
-    required this.accent,
     required this.onTap,
   });
 
   final String emoji;
   final String label;
   final bool selected;
-  final Color accent;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return AnimatedScale(
-      scale: selected ? 1.05 : 1.0,
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-          decoration:
-              _taskAddNeoGlassDecoration(
-                scheme,
-                tint: accent,
-                radius: 999,
-                tintOpacity: selected ? 0.24 : 0.08,
-                surfaceOpacity: isDark ? 0.88 : 0.92,
-              ).copyWith(
-                border: Border.all(
-                  color: selected
-                      ? Colors.white.withOpacity(0.24)
-                      : Colors.white.withOpacity(0.12),
-                ),
-              ),
-          child: Text(
-            '$emoji $label',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: selected
-                  ? (isDark ? Colors.white.withOpacity(0.95) : scheme.onSurface)
-                  : (isDark
-                        ? Colors.white.withOpacity(0.8)
-                        : scheme.onSurfaceVariant),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _ToneChip(
+    label: '$emoji $label',
+    tone: HomeCardStyle.brandForeground(Theme.of(context).colorScheme),
+    selected: selected,
+    onTap: onTap,
+  );
 }
 
-class _PrimaryGradientButton extends StatelessWidget {
-  const _PrimaryGradientButton({
+class _PrimaryActionButton extends StatelessWidget {
+  const _PrimaryActionButton({
     required this.label,
     this.subtitle,
     required this.icon,
@@ -2075,95 +1635,41 @@ class _PrimaryGradientButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final gradient = LinearGradient(
-      colors: const [Color(0xFF34D5FF), Color(0xFF8B5CF6)],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    );
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap == null
+    final theme = Theme.of(context);
+    return FilledButton(
+      onPressed: onTap == null
           ? null
           : () {
               HapticFeedback.lightImpact();
               onTap?.call();
             },
-      child: Material(
-        type: MaterialType.transparency,
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: onTap != null ? gradient : null,
-            color: onTap == null
-                ? (isDark
-                      ? const Color(0xFF1E3A5F).withOpacity(0.3)
-                      : scheme.surfaceVariant)
-                : null,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: onTap != null
-                  ? Colors.white.withOpacity(isDark ? 0.24 : 0.32)
-                  : (isDark
-                        ? const Color(0xFF1E3A5F).withOpacity(0.3)
-                        : scheme.outline.withOpacity(0.3)),
-            ),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                color: onTap != null
-                    ? scheme.onPrimary
-                    : (isDark
-                          ? Colors.white.withOpacity(0.4)
-                          : scheme.onSurfaceVariant.withOpacity(0.5)),
-              ),
-              const SizedBox(width: 8),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label, textAlign: TextAlign.center),
+                if (subtitle != null)
                   Text(
-                    label,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: onTap != null
-                          ? scheme.onPrimary
-                          : (isDark
-                                ? Colors.white.withOpacity(0.4)
-                                : scheme.onSurfaceVariant.withOpacity(0.5)),
-                      fontWeight: FontWeight.w700,
+                    subtitle!,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: onTap == null
+                          ? null
+                          : Colors.white.withOpacity(0.86),
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle!,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: onTap != null
-                            ? scheme.onPrimary.withOpacity(0.86)
-                            : (isDark
-                                  ? Colors.white.withOpacity(0.36)
-                                  : scheme.onSurfaceVariant.withOpacity(0.48)),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
 }
-
-
-
-

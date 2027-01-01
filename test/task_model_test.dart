@@ -62,4 +62,28 @@ void main() {
       expect(task.durationMinutes, 4);
     });
   });
+
+  group('stored tasks', () {
+    test("keeps the user's own title and duration on reload", () {
+      for (final title in ['Kitap oku', 'Call mom', 'Zimmer aufräumen']) {
+        final task = Task.fromMap({
+          'id': 'custom_1',
+          'title': title,
+          'category': 'mind',
+          'isCustom': true,
+          'durationMinutes': 25,
+          'difficulty': 'easy',
+        });
+        expect(task.title, title);
+        expect(task.durationMinutes, 25);
+        expect(Task.fromMap(task.toMap()).title, title);
+      }
+    });
+
+    test('adds minutes and seconds of a compound duration', () {
+      expect(durationSecondsFromTitle('2 dk 30 saniye nefes al'), 150);
+      expect(durationSecondsFromTitle('Breathe for 2 min 30 sec'), 150);
+      expect(durationSecondsFromTitle('Kitap oku'), isNull);
+    });
+  });
 }

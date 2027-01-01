@@ -38,4 +38,17 @@ void main() {
       expect(result.score, greaterThanOrEqualTo(55));
     });
   });
+
+  test('accepts short tasks in any language as custom input', () {
+    for (final title in ['Kitap oku', 'Llamar a mamá', 'Buy groceries']) {
+      final result = TaskQualityEngine.sanitize(
+        rawTitle: title,
+        category: 'mind',
+        durationSeconds: 300,
+        strictUserInput: true,
+      );
+      expect(result.isValidForCustomInput, isTrue);
+      expect(result.title, title);
+    }
+  });
 }

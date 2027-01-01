@@ -132,14 +132,15 @@ class TaskQualityEngine {
       );
     }
 
-    if (strictUserInput && score < _minAcceptScore) {
+    // The score only knows English verbs and nouns, so it cannot judge what a
+    // person typed. "Kitap oku" or "Call mom" are perfectly clear tasks; past
+    // the placeholder check, keep the user's own words.
+    if (strictUserInput) {
       return TaskTitleQuality(
-        title: mapped,
+        title: normalizedBase,
         score: score,
         usedFallback: false,
-        isValidForCustomInput: false,
-        feedback:
-            'Task is too vague. Use action + outcome, e.g. "Drink one glass of water".',
+        isValidForCustomInput: true,
       );
     }
 
@@ -160,10 +161,7 @@ class TaskQualityEngine {
       title: fallback,
       score: _minAcceptScore,
       usedFallback: true,
-      isValidForCustomInput: !strictUserInput,
-      feedback: strictUserInput
-          ? 'Task is too vague. Add a clear action and outcome.'
-          : null,
+      isValidForCustomInput: true,
     );
   }
 

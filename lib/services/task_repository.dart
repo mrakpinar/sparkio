@@ -8,6 +8,7 @@ import '../models/focus_session.dart';
 import '../models/onboarding_goal.dart';
 import '../models/challenge_mode.dart';
 import '../models/weekly_plan.dart';
+import 'streak_service.dart';
 import 'task_localizer.dart';
 
 /// A storage API returned false rather than throwing. Keep this distinct from
@@ -33,6 +34,7 @@ class TaskRepository {
   static const _kStreakCount = 'streak_count_v1';
   static const _kLastCompletedDate = 'last_completed_date_v1';
   static const _kReminderEnabled = 'reminder_enabled_v1';
+  static const _kReminderMinutes = 'reminder_minutes_v1';
   static const _kCustomTasks = 'custom_tasks_v1';
   static const _kCustomAddDate = 'custom_add_date_v1';
   static const _kCustomAddCount = 'custom_add_count_v1';
@@ -55,8 +57,6 @@ class TaskRepository {
   static const _kLastCompletedCategory = 'last_completed_category_v1';
   static const _kLastCompletedAt = 'last_completed_at_v1';
   static const _kBadges = 'earned_badges_v1';
-  static const _kDailyMoodDate = 'daily_mood_date_v1';
-  static const _kDailyMoodValue = 'daily_mood_value_v1';
   static const _kActiveTimerTaskId = 'active_timer_task_id_v1';
   static const _kActiveTimerTaskTitle = 'active_timer_task_title_v1';
   static const _kActiveTimerEndAtMs = 'active_timer_end_at_ms_v1';
@@ -100,6 +100,7 @@ class TaskRepository {
   static const _kDailyMoodHistory_v2 = 'daily_mood_history_v2';
   static const _kSurvivalModeActiveDate = 'survival_mode_active_date_v1';
   static const _kSurvivalModeDeclinedDate = 'survival_mode_declined_date_v1';
+  static const _kEnergyBoost = 'energy_boost_v1';
 
   String? _lastPoolError;
   String? get lastPoolError => _lastPoolError;
@@ -470,6 +471,14 @@ class TaskRepository {
   Future<QuerySnapshot<Map<String, dynamic>>> _queryRemoteTasks(
     Future<QuerySnapshot<Map<String, dynamic>>> Function() query,
   ) async {
+    // Offline, Firestore can wait ~10 seconds before it answers. Saved and
+    // built-in tasks are available immediately, so do not hold the home screen.
+    return _queryWithRetries(query).timeout(const Duration(seconds: 8));
+  }
+
+  Future<QuerySnapshot<Map<String, dynamic>>> _queryWithRetries(
+    Future<QuerySnapshot<Map<String, dynamic>>> Function() query,
+  ) async {
     const delays = [200, 500, 1200];
     for (var attempt = 0; attempt < delays.length; attempt++) {
       try {
@@ -676,6 +685,15 @@ class TaskRepository {
     return sp.getInt(_kStreakCount) ?? 0;
   }
 
+  /// Streak to show today: zero once a full day was missed.
+  Future<int> getVisibleStreak([DateTime? today]) async {
+    return StreakService.visibleStreak(
+      storedStreak: await getStreakCount(),
+      today: today ?? DateTime.now(),
+      lastCompletedDate: DateTime.tryParse(await getLastCompletedDate() ?? ''),
+    );
+  }
+
   Future<String?> getLastCompletedDate() async {
     final sp = await SharedPreferences.getInstance();
     return sp.getString(_kLastCompletedDate);
@@ -750,24 +768,47 @@ class TaskRepository {
     }
   }
 
-  Future<String?> getSurvivalModeActiveDate() async {
+  // The light day replaced survival mode and keeps its stored keys.
+  Future<String?> getLightDayDate() async {
     final sp = await SharedPreferences.getInstance();
     return sp.getString(_kSurvivalModeActiveDate);
   }
 
-  Future<void> setSurvivalModeActiveDate(String dateKey) async {
+  Future<void> setLightDayDate(String dateKey) async {
     final sp = await SharedPreferences.getInstance();
-    await sp.setString(_kSurvivalModeActiveDate, dateKey);
+    if (!await sp.setString(_kSurvivalModeActiveDate, dateKey)) {
+      throw StateError('Could not save light day');
+    }
   }
 
-  Future<String?> getSurvivalModeDeclinedDate() async {
+  Future<String?> getLightDayDeclinedDate() async {
     final sp = await SharedPreferences.getInstance();
     return sp.getString(_kSurvivalModeDeclinedDate);
   }
 
-  Future<void> setSurvivalModeDeclinedDate(String dateKey) async {
+  /// Keeps the normal plan on [dateKey], ending a light day if there is one.
+  Future<void> declineLightDay(String dateKey) async {
     final sp = await SharedPreferences.getInstance();
-    await sp.setString(_kSurvivalModeDeclinedDate, dateKey);
+    if (!await sp.setString(_kSurvivalModeDeclinedDate, dateKey) ||
+        !await sp.remove(_kSurvivalModeActiveDate)) {
+      throw StateError('Could not save light day choice');
+    }
+  }
+
+  /// The extra task's assignment for [dateKey], '' if it was declined, or null
+  /// while undecided.
+  Future<String?> getEnergyBoost(String dateKey) async {
+    final sp = await SharedPreferences.getInstance();
+    final value = sp.getString(_kEnergyBoost);
+    if (value == null || !value.startsWith('$dateKey|')) return null;
+    return value.substring(dateKey.length + 1);
+  }
+
+  Future<void> saveEnergyBoost(String dateKey, {String assignmentId = ''}) async {
+    final sp = await SharedPreferences.getInstance();
+    if (!await sp.setString(_kEnergyBoost, '$dateKey|$assignmentId')) {
+      throw StateError('Could not save energy boost');
+    }
   }
 
   Future<bool> getReminderEnabled() async {
@@ -783,6 +824,21 @@ class TaskRepository {
   Future<void> setReminderEnabled(bool value) async {
     final sp = await SharedPreferences.getInstance();
     await sp.setBool(_kReminderEnabled, value);
+  }
+
+  /// Minutes after midnight the user picked, or null for automatic.
+  Future<int?> getReminderMinutes() async {
+    final sp = await SharedPreferences.getInstance();
+    return sp.getInt(_kReminderMinutes);
+  }
+
+  Future<void> setReminderMinutes(int? minutes) async {
+    final sp = await SharedPreferences.getInstance();
+    if (minutes == null) {
+      await sp.remove(_kReminderMinutes);
+    } else {
+      await sp.setInt(_kReminderMinutes, minutes);
+    }
   }
 
   Future<String?> getStreakRescueShownDate() async {
@@ -890,7 +946,10 @@ class TaskRepository {
       installDate.month,
       installDate.day,
     );
-    final daysSinceInstall = today.difference(installDay).inDays;
+    final daysSinceInstall = StreakService.calendarDaysBetween(
+      installDay,
+      today,
+    );
 
     final d1Logged = sp.getBool(_kRetentionDay1Logged) ?? false;
     final d7Logged = sp.getBool(_kRetentionDay7Logged) ?? false;
@@ -1574,7 +1633,7 @@ class TaskRepository {
       (k, v) => MapEntry(k, (v as num).toInt()),
     );
     if (days <= 0) return decoded;
-    final cutoff = DateTime.now().subtract(Duration(days: days - 1));
+    final cutoff = StreakService.addCalendarDays(DateTime.now(), -(days - 1));
     final filtered = <String, int>{};
     for (final entry in decoded.entries) {
       final parsed = DateTime.tryParse(entry.key);
@@ -1680,22 +1739,6 @@ class TaskRepository {
       _kBadges,
     );
     return newlyAdded.toList();
-  }
-
-  Future<String?> getDailyMood(String dateKey) async {
-    final sp = await SharedPreferences.getInstance();
-    final savedDate = sp.getString(_kDailyMoodDate);
-    if (savedDate != dateKey) return null;
-    return sp.getString(_kDailyMoodValue);
-  }
-
-  Future<void> setDailyMood({
-    required String dateKey,
-    required String mood,
-  }) async {
-    final sp = await SharedPreferences.getInstance();
-    await sp.setString(_kDailyMoodDate, dateKey);
-    await sp.setString(_kDailyMoodValue, mood);
   }
 
   String currentWeekKey([DateTime? now]) {

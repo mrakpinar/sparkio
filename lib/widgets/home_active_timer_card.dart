@@ -62,10 +62,7 @@ class HomeActiveTimerCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final totalSeconds = task.totalDurationSeconds.toDouble();
     final progress = 1 - (remaining.inSeconds.clamp(0, 360000) / totalSeconds);
-    final categoryColor = TaskCategoryStyle.color(
-      task.category,
-      fallback: scheme.primary,
-    );
+    final categoryColor = TaskCategoryStyle.tone(scheme, task.category);
     final primary = done ? const Color(0xFF22C55E) : scheme.primary;
     final secondary = done ? const Color(0xFF2DD4BF) : const Color(0xFF38BDF8);
     final subtitleColor = scheme.onSurface.withOpacity(isDark ? 0.72 : 0.62);

@@ -1036,7 +1036,8 @@ class TaskLocalizer {
     required String code,
   }) {
     final safe = durationSeconds.clamp(1, 360000);
-    if (safe < 60) {
+    // "90 seconds" reads better than "1 min 30 sec".
+    if (safe < 120 && safe != 60) {
       switch (code) {
         case 'tr':
           return '$safe saniye';

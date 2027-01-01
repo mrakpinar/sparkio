@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_one_task_left">1 görev kaldı</string>
+    <string name="widget_tasks_left">%1$d görev kaldı</string>
+    <string name="widget_active_timer">Aktif süre</string>
+    <string name="widget_no_active_timer">Aktif süre yok</string>
+    <string name="widget_time_is_up">Süre doldu</string>
+</resources>

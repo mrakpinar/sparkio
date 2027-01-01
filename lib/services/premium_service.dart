@@ -37,6 +37,21 @@ class PremiumService {
     await _extendUntil(_kNoAdsUntil, duration);
   }
 
+  /// Records a subscription paid until [until]. Restoring or re-delivering the
+  /// same purchase leaves the date unchanged instead of adding time again.
+  Future<void> grantSubscriptionUntil(DateTime until) async {
+    await _raiseUntil(_kPremiumUntil, until);
+    await _raiseUntil(_kNoAdsUntil, until);
+  }
+
+  Future<void> _raiseUntil(String key, DateTime until) async {
+    final sp = await SharedPreferences.getInstance();
+    final next = until.millisecondsSinceEpoch;
+    final current = sp.getInt(key);
+    if (current != null && current >= next) return;
+    await sp.setInt(key, next);
+  }
+
   Future<void> _extendUntil(String key, Duration duration) async {
     final sp = await SharedPreferences.getInstance();
     final now = DateTime.now().millisecondsSinceEpoch;

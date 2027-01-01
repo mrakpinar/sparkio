@@ -4,6 +4,10 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../app_strings.dart';
+import 'locale_service.dart';
+import 'reminder_plan.dart';
+
 class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
@@ -31,10 +35,19 @@ class NotificationService {
       'Ongoing task timer countdown (silent)';
   static const int taskTimerOngoingId = 2001;
 
+  /// First of [_maxReminders] ids. Older versions used it for one repeating
+  /// reminder, which cancelling therefore removes too.
   static const int dailyReminderId = 1001;
+  static final int _maxReminders = ReminderPlan.dayOffsets.length;
   static const _dailyTitle = 'SPARKIO';
-  static const _dailyBody =
-      "Your daily sparks are ready. Let's keep the streak!";
+
+  String _t(String key) => AppLocalizations.lookup(
+    LocaleService.instance.effectiveLanguageCode,
+    key,
+  );
+
+  String get _dailyBody =>
+      _t("Your daily sparks are ready. Let's keep the streak!");
 
   String _formatTaskTimerCountdown(Duration duration) {
     final totalSeconds = duration.inSeconds < 0 ? 0 : duration.inSeconds;
@@ -51,7 +64,7 @@ class NotificationService {
   }
 
   String _taskTimerOngoingBody(Duration remaining) {
-    return 'Time left: ${_formatTaskTimerCountdown(remaining)}';
+    return '${_t('Time left')}: ${_formatTaskTimerCountdown(remaining)}';
   }
 
   AndroidNotificationDetails _androidDetails(String body) {
@@ -135,9 +148,9 @@ class NotificationService {
 
     const androidInit = AndroidInitializationSettings('ic_notification');
     const iosInit = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
 
     const initSettings = InitializationSettings(
@@ -149,19 +162,6 @@ class NotificationService {
       await _plugin.initialize(initSettings);
       await _createAndroidChannels();
 
-      // Android 13+ runtime permission request (best-effort).
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.requestNotificationsPermission();
-      // Request exact alarms permission on supported Android versions (best-effort).
-      await _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.requestExactAlarmsPermission();
-
       _initialized = true;
     } catch (e) {
       // If initialization fails, keep _initialized=false so future calls retry.
@@ -169,6 +169,17 @@ class NotificationService {
       print('NOTI: NotificationService.init failed: $e');
       rethrow;
     }
+  }
+
+  /// Asks for the Android 13+ notification permission. Kept out of [init],
+  /// which also runs before the first frame and in the background isolate.
+  Future<void> requestPermissions() async {
+    await _ensureInitialized();
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.requestNotificationsPermission();
   }
 
   Future<void> _createAndroidChannels() async {
@@ -218,82 +229,44 @@ class NotificationService {
     await init();
   }
 
-  Future<bool> scheduleDailyReminder({int hour = 12, int minute = 0}) async {
-    await _ensureInitialized();
-    try {
-      await _ensureExactAlarmPermission();
-    } catch (e) {
-      // ignore: avoid_print
-      print('NOTI: exact alarm request failed (daily): $e');
-    }
-
-    try {
-      await _plugin.cancel(dailyReminderId);
-      final androidDetails = _androidDetails(_dailyBody);
-      const iosDetails = DarwinNotificationDetails();
-
-      final details = NotificationDetails(
-        android: androidDetails,
-        iOS: iosDetails,
-      );
-
-      final now = tz.TZDateTime.now(tz.local);
-      var scheduled = tz.TZDateTime(
+  /// Replaces every scheduled daily reminder with [reminders].
+  Future<void> scheduleReminders(List<PlannedReminder> reminders) async {
+    assert(reminders.length <= _maxReminders);
+    await cancelDailyReminder();
+    for (final (index, reminder) in reminders.indexed) {
+      final at = reminder.at;
+      final body = _t(reminder.message);
+      final scheduled = tz.TZDateTime(
         tz.local,
-        now.year,
-        now.month,
-        now.day,
-        hour,
-        minute,
+        at.year,
+        at.month,
+        at.day,
+        at.hour,
+        at.minute,
       );
-
-      if (scheduled.isBefore(now)) {
-        scheduled = scheduled.add(const Duration(days: 1));
-      }
-      // Debug log for scheduling
-      // ignore: avoid_print
-      print('NOTI: scheduleDailyReminder at $scheduled (local)');
-
-      final exactAllowed = await _plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.canScheduleExactNotifications();
-
-      final candidates = <AndroidScheduleMode>[
-        // alarmClock is most reliable on OEM ROMs (MIUI/ColorOS) for daily.
+      for (final mode in const [
+        // alarmClock is most reliable on OEM ROMs (MIUI/ColorOS).
         AndroidScheduleMode.alarmClock,
-        if (exactAllowed == true) AndroidScheduleMode.exactAllowWhileIdle,
+        // Needs no exact alarm permission.
         AndroidScheduleMode.inexactAllowWhileIdle,
-      ];
-
-      Object? lastError;
-      for (final mode in candidates.toSet()) {
+      ]) {
         try {
           await _plugin.zonedSchedule(
-            dailyReminderId,
+            dailyReminderId + index,
             _dailyTitle,
-            _dailyBody,
+            body,
             scheduled,
-            details,
+            NotificationDetails(
+              android: _androidDetails(body),
+              iOS: const DarwinNotificationDetails(),
+            ),
             androidScheduleMode: mode,
-            matchDateTimeComponents:
-                DateTimeComponents.time, // repeat daily at same time
           );
-          // ignore: avoid_print
-          print('NOTI: dailyReminder scheduled with mode=$mode');
-          lastError = null;
           break;
-        } catch (e) {
-          // ignore: avoid_print
-          print('NOTI: dailyReminder schedule failed with mode=$mode error=$e');
-          lastError = e;
+        } catch (_) {
+          if (mode == AndroidScheduleMode.inexactAllowWhileIdle) rethrow;
         }
       }
-      if (lastError != null) throw lastError;
-      return true;
-    } catch (_) {
-      return false;
     }
   }
 
@@ -397,7 +370,9 @@ class NotificationService {
 
   Future<void> cancelDailyReminder() async {
     await _ensureInitialized();
-    await _plugin.cancel(dailyReminderId);
+    for (var index = 0; index < _maxReminders; index++) {
+      await _plugin.cancel(dailyReminderId + index);
+    }
   }
 
   Future<String?> showTestNotification() async {
@@ -430,7 +405,9 @@ class NotificationService {
 
   Future<void> showRemoteNotification({String? title, String? body}) async {
     await _ensureInitialized();
-    final enabled = await ensureNotificationsEnabled();
+    // Only check: a push can arrive in the background, where nobody can answer
+    // a permission dialog.
+    final enabled = await areNotificationsEnabled();
     if (!enabled) {
       // ignore: avoid_print
       print('NOTI: showRemoteNotification skipped because notifications are disabled');

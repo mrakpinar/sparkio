@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/home_hero_art.dart';
+
 class TaskCategoryStyle {
   const TaskCategoryStyle._();
 
@@ -72,20 +74,9 @@ class TaskCategoryStyle {
     return Icon(icon(key), size: size, color: color);
   }
 
-  static Color color(String key, {Color fallback = const Color(0xFF8B5CF6)}) {
-    switch (key) {
-      case 'mind':
-        return const Color(0xFFF6B24E);
-      case 'body':
-        return const Color(0xFF4F7CFF);
-      case 'growth':
-        return const Color(0xFF6366F1);
-      case 'calm':
-        return const Color(0xFF38BDF8);
-      case 'health':
-        return const Color(0xFF2DD4BF);
-      default:
-        return fallback;
-    }
+  /// The category color for icons and bars on a normal card.
+  static Color tone(ColorScheme scheme, String? key) {
+    final palette = HomeHeroPalette.of(key);
+    return scheme.brightness == Brightness.dark ? palette.glow : palette.bright;
   }
 }

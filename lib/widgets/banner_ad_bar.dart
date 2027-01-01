@@ -137,6 +137,15 @@ class _BannerAdBarState extends State<BannerAdBar> with WidgetsBindingObserver {
     _bannerLoading = true;
     _lastRequestedWidth = width;
 
+    if (!await AdService.instance.ensureReady()) {
+      _bannerLoading = false;
+      return;
+    }
+    if (!mounted || _hideAds) {
+      _bannerLoading = false;
+      return;
+    }
+
     final adaptiveSize =
         await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(width);
     if (!mounted || _hideAds) {

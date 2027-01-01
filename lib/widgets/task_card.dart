@@ -154,10 +154,7 @@ class TaskCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final accent = TaskCategoryStyle.color(
-      task.category,
-      fallback: scheme.primary,
-    );
+    final accent = TaskCategoryStyle.tone(scheme, task.category);
     final timerAccent = scheme.onSurface;
 
     final hasInlineTimer = timerRemaining != null;
@@ -255,9 +252,7 @@ class TaskCard extends StatelessWidget {
                                       Row(
                                         children: [
                                           _PillTag(
-                                            text: TaskCategoryStyle.label(
-                                              task.category,
-                                            ).toUpperCase(),
+                                            text: context.l10n.categoryBadgeLabel(task.category),
                                             color: checked
                                                 ? Color.alphaBlend(
                                                     accent.withOpacity(0.16),
@@ -319,7 +314,7 @@ class TaskCard extends StatelessWidget {
                                       const SizedBox(height: 8),
                                       if (checked)
                                         Text(
-                                          '+$xp XP earned',
+                                          context.l10n.trf('+{xp} XP earned', {'xp': xp}),
                                           style: theme.textTheme.labelMedium
                                               ?.copyWith(
                                                 color: Color.alphaBlend(
@@ -1547,8 +1542,12 @@ class _XpRewardBadgeState extends State<_XpRewardBadge>
                     const SizedBox(width: 4),
                     Text(
                       widget.checked
-                          ? 'Earned +${widget.xp} XP'
-                          : '+${widget.xp} XP reward',
+                          ? context.l10n.trf('+{xp} XP earned', {
+                              'xp': widget.xp,
+                            })
+                          : context.l10n.trf('+{xp} XP reward', {
+                              'xp': widget.xp,
+                            }),
                       style: textStyle?.copyWith(
                         fontSize: 11,
                         color: baseTextColor,

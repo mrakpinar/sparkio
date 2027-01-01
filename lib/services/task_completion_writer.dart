@@ -49,6 +49,7 @@ class TaskCompletionRequest {
     required this.currentStreak,
     required this.allDoneAlreadyHandled,
     required this.clearInlineTimer,
+    this.dailyGoal,
   }) : todayTaskIds = List.unmodifiable(todayTaskIds),
        todayAssignmentIds = List.unmodifiable(todayAssignmentIds),
        completed = Map.unmodifiable(completed);
@@ -64,6 +65,9 @@ class TaskCompletionRequest {
   final int currentStreak;
   final bool allDoneAlreadyHandled;
   final bool clearInlineTimer;
+
+  /// Completed tasks that finish the day; null means all of them.
+  final int? dailyGoal;
 }
 
 /// Values already read/written by the completion chain, for presentation only.
@@ -264,7 +268,13 @@ class TaskCompletionWriter {
       final allDone =
           request.todayTaskIds.isNotEmpty &&
           request.todayTaskIds.every((id) => completed[id] == true);
-      if (allDone && !request.allDoneAlreadyHandled) {
+      final doneCount = request.todayTaskIds
+          .where((id) => completed[id] == true)
+          .length;
+      // Only the task that reaches a lowered goal finishes the day, not every
+      // optional one after it.
+      final dayFinished = allDone || doneCount == request.dailyGoal;
+      if (dayFinished && !request.allDoneAlreadyHandled) {
         // Preserve the existing in-memory all-done guard, including on failure.
         allDoneHandled = true;
         step = TaskCompletionStep.dailyStreakRead;

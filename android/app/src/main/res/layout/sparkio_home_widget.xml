@@ -20,7 +20,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="0 tasks left"
+        android:text="@string/widget_one_task_left"
         android:textColor="#FF8FC3FF"
         android:textSize="18sp"
         android:textStyle="bold" />
@@ -32,7 +32,7 @@
         android:layout_marginTop="10dp"
         android:maxLines="1"
         android:ellipsize="end"
-        android:text="Active timer"
+        android:text="@string/widget_active_timer"
         android:textColor="#FFD2E7FF"
         android:textSize="12sp" />
 
@@ -41,7 +41,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:text="No active timer"
+        android:text="@string/widget_no_active_timer"
         android:textColor="#FFFFFFFF"
         android:textSize="16sp"
         android:textStyle="bold" />

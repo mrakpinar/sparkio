@@ -24,6 +24,11 @@ class AdService {
   static const String _rewardedTestUnitId =
       'ca-app-pub-3940256099942544/5224354917';
 
+  /// True when the user must be able to change their ad consent (EEA/UK).
+  final ValueNotifier<bool> privacyOptionsRequired = ValueNotifier<bool>(false);
+  Future<bool>? _readyFuture;
+  bool? _canRequestAds;
+
   InterstitialAd? _interstitial;
   RewardedAd? _rewarded;
   // Shared by every interstitial trigger for this process lifetime. Returning
@@ -35,6 +40,9 @@ class AdService {
   bool _interstitialLoading = false;
   Timer? _interstitialRetryTimer;
   int _interstitialRetryStep = 0;
+  bool _rewardedLoading = false;
+  Timer? _rewardedRetryTimer;
+  int _rewardedRetryStep = 0;
 
   bool get interstitialReady => _interstitial != null;
   bool get rewardedReady => _rewarded != null;
@@ -57,15 +65,105 @@ class AdService {
     return noAds;
   }
 
+  /// Collects ad consent where the law requires it and then starts the ads SDK.
+  /// Returns whether ads may be requested. No ad may load before this.
+  Future<bool> ensureReady() => _readyFuture ??= _prepareAds();
+
+  Future<bool> _prepareAds() async {
+    if (hideAdsForScreenshots) return _canRequestAds = false;
+    var allowed = true;
+    try {
+      if (await _refreshConsentInfo()) {
+        await ConsentForm.loadAndShowConsentFormIfRequired((error) {
+          if (error != null) debugPrint('AD: consent form: ${error.message}');
+        });
+        allowed = await ConsentInformation.instance.canRequestAds();
+        await _refreshPrivacyOptions();
+      }
+      // If consent info is unreachable (offline, or no message configured in
+      // AdMob) keep serving; Google limits ads itself without a consent signal.
+    } catch (error) {
+      debugPrint('AD: consent check failed: $error');
+    }
+    try {
+      if (allowed) await MobileAds.instance.initialize();
+    } catch (error) {
+      debugPrint('AD: SDK initialization failed: $error');
+      allowed = false;
+    }
+    return _canRequestAds = allowed;
+  }
+
+  Future<bool> _refreshConsentInfo() {
+    final updated = Completer<bool>();
+    ConsentInformation.instance.requestConsentInfoUpdate(
+      ConsentRequestParameters(),
+      () {
+        if (!updated.isCompleted) updated.complete(true);
+      },
+      (error) {
+        debugPrint('AD: consent info update failed: ${error.message}');
+        if (!updated.isCompleted) updated.complete(false);
+      },
+    );
+    return updated.future.timeout(
+      const Duration(seconds: 8),
+      onTimeout: () => false,
+    );
+  }
+
+  Future<void> _refreshPrivacyOptions() async {
+    final status = await ConsentInformation.instance
+        .getPrivacyOptionsRequirementStatus();
+    privacyOptionsRequired.value =
+        status == PrivacyOptionsRequirementStatus.required;
+  }
+
+  Future<void> showPrivacyOptions() async {
+    try {
+      await ConsentForm.showPrivacyOptionsForm((error) {
+        if (error != null) debugPrint('AD: privacy form: ${error.message}');
+      });
+      final allowed = await ConsentInformation.instance.canRequestAds();
+      if (allowed) await MobileAds.instance.initialize();
+      _canRequestAds = allowed;
+      _readyFuture = Future.value(allowed);
+      await _refreshPrivacyOptions();
+    } catch (error) {
+      debugPrint('AD: privacy options failed: $error');
+    }
+  }
+
+  /// Runs [load] once ads may be requested. Returns true when they already are.
+  bool _readyOrDefer(VoidCallback load) {
+    if (_canRequestAds == null) {
+      unawaited(
+        ensureReady().then((allowed) {
+          if (allowed) load();
+        }),
+      );
+    }
+    return _canRequestAds == true;
+  }
+
   Future<void> preloadAll() async {
-    if (hideAdsForScreenshots) return;
+    // Premium users see no ads, so do not ask them for ad consent either.
+    if (await _isAdFreeActive()) return;
     _loadInterstitial();
+    _loadRewarded();
+  }
+
+  /// Starts loading a rewarded ad unless one is ready or already on its way.
+  Future<void> preloadRewarded() async {
+    _rewardedRetryTimer?.cancel();
+    _rewardedRetryTimer = null;
     _loadRewarded();
   }
 
   void _loadInterstitial() {
     if (hideAdsForScreenshots || _sessionInterstitialShown) return;
     if (_interstitial != null || _interstitialLoading) return;
+    if (!_readyOrDefer(_loadInterstitial)) return;
     _interstitialLoading = true;
 
     InterstitialAd.load(
@@ -138,21 +236,39 @@ class AdService {
 
   void _loadRewarded() {
     if (hideAdsForScreenshots) return;
-    if (_rewarded != null) return;
+    if (_rewarded != null || _rewardedLoading) return;
+    if (!_readyOrDefer(_loadRewarded)) return;
+    _rewardedLoading = true;
 
     RewardedAd.load(
       adUnitId: _effectiveRewardedUnitId,
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
+          _rewardedLoading = false;
+          _rewardedRetryStep = 0;
           _rewarded = ad;
           _rewarded!.setImmersiveMode(true);
         },
-        onAdFailedToLoad: (_) {
+        onAdFailedToLoad: (error) {
+          _rewardedLoading = false;
           _rewarded = null;
+          debugPrint('AD: rewarded failed to load ${error.code}');
+          _scheduleRewardedRetry();
         },
       ),
     );
+  }
+
+  void _scheduleRewardedRetry() {
+    if (_rewardedRetryTimer?.isActive == true) return;
+    const steps = <int>[5, 15, 30, 60, 180, 300];
+    final delay = steps[_rewardedRetryStep.clamp(0, steps.length - 1)];
+    _rewardedRetryStep = (_rewardedRetryStep + 1).clamp(0, steps.length - 1);
+    _rewardedRetryTimer = Timer(Duration(seconds: delay), () {
+      _rewardedRetryTimer = null;
+      _loadRewarded();
+    });
   }
 
   /// Compatibility entry point; all interstitials share the session limit.
@@ -354,14 +470,21 @@ class AdService {
       },
     );
 
-    ad.show(
-      onUserEarnedReward: (ad, reward) {
-        // User earned the reward.
-        if (!completer.isCompleted) {
-          completer.complete(true);
-        }
-      },
-    );
+    try {
+      await ad.show(
+        onUserEarnedReward: (ad, reward) {
+          // User earned the reward.
+          if (!completer.isCompleted) {
+            completer.complete(true);
+          }
+        },
+      );
+    } catch (error) {
+      debugPrint('AD: rewarded show failed: $error');
+      ad.dispose();
+      _loadRewarded();
+      if (!completer.isCompleted) completer.complete(false);
+    }
 
     // Wait for callbacks to resolve.
     return completer.future;

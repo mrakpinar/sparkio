@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'dart:async';
 import 'dart:math';
 
 import 'package:intl/intl.dart';
@@ -8,6 +10,7 @@ import '../models/task.dart';
 import '../models/onboarding_goal.dart';
 import '../models/level_unlocks.dart';
 import 'home_calendar_controller.dart';
+import '../services/reminder_plan.dart';
 import '../services/ad_service.dart';
 import '../services/locale_service.dart';
 import '../services/notification_service.dart';
@@ -20,7 +23,7 @@ import '../services/task_localizer.dart';
 class HomeBootstrapResult {
   const HomeBootstrapResult({
     required this.streak,
-    required this.reminderEnabled,
+    required this.reminder,
     required this.today,
     required this.completed,
     required this.todayCompleted,
@@ -36,7 +39,7 @@ class HomeBootstrapResult {
   });
 
   final int streak;
-  final bool reminderEnabled;
+  final ReminderSettings reminder;
   final List<Task> today;
   final Map<String, bool> completed;
   final int todayCompleted;
@@ -507,8 +510,8 @@ class HomeController {
   }
 
   Future<HomeBootstrapResult> bootstrap() async {
-    final streak = await _repo.getStreakCount();
-    final reminderEnabled = await _repo.getReminderEnabled();
+    final streak = await _repo.getVisibleStreak();
+    final reminder = await loadReminder();
     final premiumUntilEpoch = await _premium.getPremiumUntilEpoch();
     final noAdsUntilEpoch = await _premium.getNoAdsUntilEpoch();
     final premiumActive = await _premium.isPremiumActive();
@@ -520,7 +523,7 @@ class HomeController {
     return HomeBootstrapResult(
       calendar: calendar,
       streak: streak,
-      reminderEnabled: reminderEnabled,
+      reminder: reminder,
       today: calendar.today,
       completed: calendar.completed,
       todayCompleted: calendar.todayCompleted,
@@ -564,8 +567,14 @@ class HomeController {
       if (task.isCustom || task.isSpecial) return task;
       final current = task.difficulty.toLowerCase();
       final nextDifficulty = _shiftDifficulty(current, delta);
-      final durationDelta = delta;
-      final nextDuration = (task.durationMinutes + durationDelta).clamp(2, 20);
+      // Do not stretch "Walk for 4 minutes" to five: a duration stated by the
+      // task itself wins over the adaptive adjustment.
+      final hasFixedDuration =
+          task.durationSeconds != null ||
+          durationSecondsFromTitle(task.title) != null;
+      final nextDuration = hasFixedDuration
+          ? task.durationMinutes
+          : (task.durationMinutes + delta).clamp(2, 20);
       return Task(
         id: task.id,
         assignmentId: task.assignmentId,
@@ -624,10 +633,15 @@ class HomeController {
       premiumActive: false,
     );
     if (!premiumActive && dailyAddCount >= freeSparkSlotLimit) {
-      final sparkWord = freeSparkSlotLimit == 1 ? 'spark' : 'sparks';
+      final sparkWord = LocaleService.instance.tr(
+        freeSparkSlotLimit == 1 ? 'spark' : 'sparks',
+      );
       return AddTaskResponse.failure(
         AddTaskFailure.limitReached,
-        message: 'Daily free limit reached ($freeSparkSlotLimit $sparkWord).',
+        message: LocaleService.instance.tr(
+          'Daily free limit reached ({count} {unit}).',
+          {'count': freeSparkSlotLimit, 'unit': sparkWord},
+        ),
       );
     }
 
@@ -699,7 +713,10 @@ class HomeController {
     final list = templates[category] ?? templates['mind']!;
     final rng = Random();
     final title = TaskLocalizer.localizeTitle(list[rng.nextInt(list.length)]);
-    final duration = 5 + rng.nextInt(8);
+    final titleSeconds = durationSecondsFromTitle(title);
+    final duration = titleSeconds == null
+        ? 5 + rng.nextInt(8)
+        : (titleSeconds / 60).ceil();
 
     final task = Task(
       id: 'ai_${DateTime.now().millisecondsSinceEpoch}',
@@ -709,6 +726,7 @@ class HomeController {
       aiSuggested: true,
       difficulty: 'medium',
       durationMinutes: duration,
+      durationSeconds: titleSeconds,
     );
 
     final result = await _appendTask(task: task, current: current);
@@ -980,10 +998,15 @@ class HomeController {
         ? 999
         : (freeSparkSlotLimit - dailyAddCount).clamp(0, 999);
     if (!premiumActive && remainingFreeSlots <= 0) {
-      final sparkWord = freeSparkSlotLimit == 1 ? 'spark' : 'sparks';
+      final sparkWord = LocaleService.instance.tr(
+        freeSparkSlotLimit == 1 ? 'spark' : 'sparks',
+      );
       return TaskPackResponse.failure(
         TaskPackFailure.limitReached,
-        message: 'Daily free limit reached ($freeSparkSlotLimit $sparkWord).',
+        message: LocaleService.instance.tr(
+          'Daily free limit reached ({count} {unit}).',
+          {'count': freeSparkSlotLimit, 'unit': sparkWord},
+        ),
       );
     }
 
@@ -1043,6 +1066,8 @@ class HomeController {
 
   Future<bool> ensureRewardedReady({int maxAttempts = 10}) async {
     if (_adService.rewardedReady) return true;
+    // A previous load may have failed; without this the wait can never succeed.
+    unawaited(_adService.preloadRewarded());
     int attempts = 0;
     while (!_adService.rewardedReady && attempts < maxAttempts) {
       await Future.delayed(const Duration(milliseconds: 500));
@@ -1075,23 +1100,47 @@ class HomeController {
     await _adService.showInterstitialOnLaunch();
   }
 
-  Future<bool> applyReminderEnabled(bool enabled) async {
-    try {
-      if (enabled) {
-        final allowed = await _notifications.areNotificationsEnabled();
-        if (!allowed) return false;
-        final scheduled = await _notifications.scheduleDailyReminder(
-          hour: 12,
-          minute: 0,
-        );
-        return scheduled;
-      } else {
-        await _notifications.cancelDailyReminder();
+  Future<ReminderSettings> loadReminder() async => ReminderSettings(
+    enabled: await _repo.getReminderEnabled(),
+    chosenMinutes: await _repo.getReminderMinutes(),
+    learnedHour: ReminderPlan.learnHour(await _repo.getCompletionHourCounts()),
+  );
+
+  Future<void>? _reminderSync;
+  String? _scheduledReminders;
+
+  /// Brings the scheduled reminders in line with what is saved. Best effort:
+  /// never throws. Calls run one after another, so the newest state wins.
+  Future<void> syncReminder({DateTime? now}) {
+    final previous = _reminderSync ?? Future<void>.value();
+    return _reminderSync = previous.then((_) async {
+      try {
+        await _scheduleReminders(now ?? DateTime.now());
+      } catch (error) {
+        _scheduledReminders = null;
+        debugPrint('Reminder sync failed: $error');
       }
-      return true;
-    } catch (_) {
-      return false;
-    }
+    });
+  }
+
+  Future<void> _scheduleReminders(DateTime now) async {
+    final settings = await loadReminder();
+    final plan = !settings.enabled
+        ? const <PlannedReminder>[]
+        : ReminderPlan.build(
+            now: now,
+            minutes: settings.minutes,
+            storedStreak: await _repo.getStreakCount(),
+            lastFinishedDay: DateTime.tryParse(
+              await _repo.getLastCompletedDate() ?? '',
+            ),
+            moods: await _repo.getMoodHistory(),
+          );
+    // Scheduled texts keep the language they were created in.
+    final signature = '${LocaleService.instance.effectiveLanguageCode} $plan';
+    if (signature == _scheduledReminders) return;
+    await _notifications.scheduleReminders(plan);
+    _scheduledReminders = signature;
   }
 
   Future<PremiumStatus> loadPremiumStatus() async {

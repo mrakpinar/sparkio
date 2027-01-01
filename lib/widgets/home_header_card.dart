@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../app_strings.dart';
 import '../theme/reward_colors.dart';
 import '../theme/home_card_style.dart';
+import 'spark_ui.dart';
 
 class HomeHeaderCard extends StatefulWidget {
   const HomeHeaderCard({
@@ -82,26 +83,29 @@ class _HomeHeaderCardState extends State<HomeHeaderCard>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final l10n = context.l10n;
-    final dailyGoal = (widget.totalCount <= 0 ? 3 : widget.totalCount)
-        .clamp(1, 999);
+    final dailyGoal = (widget.totalCount <= 0 ? 3 : widget.totalCount).clamp(
+      1,
+      999,
+    );
     final boundedDone = widget.doneCount.clamp(0, dailyGoal);
     final safeStreak = widget.streakCount.clamp(0, 999);
-    final rewardAccent = RewardColors.accent(scheme);
-    final rewardForeground = RewardColors.foreground(scheme);
     final xpForeground = Color.lerp(
       scheme.primary,
       scheme.onSurface,
       scheme.brightness == Brightness.dark ? 0.3 : 0.25,
     )!;
     final safeWeeklyTotal = widget.weeklyTotalCount <= 0
-        ? 1 : widget.weeklyTotalCount;
+        ? 1
+        : widget.weeklyTotalCount;
     final safeWeeklyDone = widget.weeklyDoneCount.clamp(0, safeWeeklyTotal);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final streakLabel = safeStreak > 0
         ? l10n.dayStreak(safeStreak)
-        : l10n.tr(boundedDone == 0
-            ? 'Light your first spark today.'
-            : 'Keep your spark going.');
+        : l10n.tr(
+            boundedDone == 0
+                ? 'Light your first spark today.'
+                : 'Keep your spark going.',
+          );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -114,117 +118,56 @@ class _HomeHeaderCardState extends State<HomeHeaderCard>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AnimatedSwitcher(
-                duration: Duration(milliseconds: reduceMotion ? 0 : 280),
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 0.15),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: child,
-                  ),
-                ),
-                child: Text(
-                  l10n.todaySparks(boundedDone, dailyGoal),
-                  key: ValueKey('${widget.dayKey}:$boundedDone'),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: boundedDone == 0
-                        ? HomeCardStyle.brandForeground(scheme)
-                        : rewardForeground,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              ExcludeSemantics(
-                child: AnimatedBuilder(
-                  animation: _burst,
-                  builder: (context, _) => Wrap(
-                    spacing: 10,
-                    runSpacing: 8,
-                    children: [
-                      for (var i = 0; i < dailyGoal; i++)
-                        CustomPaint(
-                          foregroundPainter: i == boundedDone - 1
-                              ? _SparkBurstPainter(
-                                  progress: _burst.value,
-                                  color: rewardAccent,
-                                  secondary: scheme.primary,
-                                )
-                              : null,
-                          child: Transform.scale(
-                            scale: i == boundedDone - 1
-                                ? 1 + 0.12 * math.sin(_burst.value * math.pi)
-                                : 1,
-                            child: AnimatedContainer(
-                              duration: Duration(
-                                milliseconds: reduceMotion ? 0 : 220,
-                              ),
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: i < boundedDone
-                                    ? RewardColors.background(scheme)
-                                    : scheme.primary.withOpacity(0.04),
-                                border: Border.all(
-                                  color: i < boundedDone
-                                      ? rewardAccent.withOpacity(0.35)
-                                      : HomeCardStyle.brandForeground(scheme)
-                                          .withOpacity(0.40),
-                                ),
-                              ),
-                              child: Icon(
-                                i < boundedDone
-                                    ? Icons.auto_awesome_rounded
-                                    : Icons.auto_awesome_outlined,
-                                size: 24,
-                                color: i < boundedDone
-                                    ? rewardAccent
-                                    : HomeCardStyle.brandForeground(scheme)
-                                        .withOpacity(0.80),
-                              ),
-                            ),
-                          ),
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
+                  runSpacing: 8,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: Duration(milliseconds: reduceMotion ? 0 : 280),
+                      switchInCurve: const Interval(0.35, 1),
+                      switchOutCurve: const Interval(0.65, 1),
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.15),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
                         ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  AnimatedBuilder(
-                    animation: _burst,
-                    builder: (context, child) => Transform.scale(
-                      scale: 1 + 0.1 * math.sin(_burst.value * math.pi),
-                      child: child,
-                    ),
-                    child: Icon(
-                      Icons.local_fire_department_rounded,
-                      size: 19,
-                      color: safeStreak > 0 || boundedDone > 0
-                          ? rewardAccent
-                          : HomeCardStyle.brandForeground(scheme),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      streakLabel,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: safeStreak > 0
-                            ? rewardForeground
-                            : HomeCardStyle.secondaryForeground(scheme),
-                        fontWeight: FontWeight.w400,
+                      ),
+                      child: Text(
+                        l10n.todaySparks(boundedDone, dailyGoal),
+                        key: ValueKey('${widget.dayKey}:$boundedDone'),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                    _StreakPill(
+                      label: streakLabel,
+                      lit: safeStreak > 0,
+                      animation: _burst,
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
+              ExcludeSemantics(
+                child: _SparkPath(
+                  done: boundedDone,
+                  total: dailyGoal,
+                  burst: _burst,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Divider(height: 1, color: scheme.outline.withOpacity(0.5)),
+              const SizedBox(height: 10),
               Material(
                 color: Colors.transparent,
                 child: InkWell(
@@ -237,12 +180,6 @@ class _HomeHeaderCardState extends State<HomeHeaderCard>
                       children: [
                         Row(
                           children: [
-                            Icon(
-                              Icons.calendar_view_week_rounded,
-                              size: 18,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 '${l10n.weekly} · $safeWeeklyDone/$safeWeeklyTotal',
@@ -288,30 +225,34 @@ class _HomeHeaderCardState extends State<HomeHeaderCard>
                   tween: Tween<double>(
                     begin: 0,
                     end: (widget.xpInLevel / widget.xpToNextLevel)
-                        .clamp(0.0, 1.0).toDouble(),
+                        .clamp(0.0, 1.0)
+                        .toDouble(),
                   ),
-                  duration: Duration(milliseconds: reduceMotion ? 0 : 260),
+                  duration: Duration(milliseconds: reduceMotion ? 0 : 700),
                   curve: Curves.easeOutCubic,
                   builder: (context, value, _) => ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: BorderRadius.circular(8),
                     child: LinearProgressIndicator(
                       value: reduceMotion
                           ? (widget.xpInLevel / widget.xpToNextLevel)
-                              .clamp(0.0, 1.0).toDouble()
+                                .clamp(0.0, 1.0)
+                                .toDouble()
                           : value,
-                      minHeight: 4,
-                      color: rewardAccent,
+                      minHeight: 8,
+                      color: scheme.primary,
                       backgroundColor: Color.alphaBlend(
-                        xpForeground.withOpacity(0.38), scheme.surface,
+                        scheme.primary.withOpacity(0.16),
+                        scheme.surface,
                       ),
-                      semanticsLabel: l10n.trf(
-                        'XP to Level {level}', {'level': widget.level + 1},
-                      ),
+                      semanticsLabel: l10n.trf('XP to Level {level}', {
+                        'level': widget.level + 1,
+                      }),
                     ),
                   ),
                 ),
               ],
-              if (widget.showAction && widget.hasPendingSpark &&
+              if (widget.showAction &&
+                  widget.hasPendingSpark &&
                   widget.onStartFirstSpark != null) ...[
                 const SizedBox(height: 12),
                 FilledButton.icon(
@@ -328,6 +269,180 @@ class _HomeHeaderCardState extends State<HomeHeaderCard>
   }
 }
 
+/// Today's sparks as stops on one path. Finished stops are lit and joined, the
+/// next one is outlined in the brand color.
+class _SparkPath extends StatelessWidget {
+  const _SparkPath({
+    required this.done,
+    required this.total,
+    required this.burst,
+  });
+
+  final int done;
+  final int total;
+  final Animation<double> burst;
+
+  static const _size = 44.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final joined = constraints.maxWidth >= total * _size + (total - 1) * 8;
+        if (!joined) {
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (var i = 0; i < total; i++) _stop(context, i)],
+          );
+        }
+        return Row(
+          children: [
+            for (var i = 0; i < total; i++) ...[
+              if (i > 0)
+                Expanded(
+                  // The path fills towards a spark when it is completed.
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween<double>(begin: 0, end: i < done ? 1 : 0),
+                    duration: Duration(
+                      milliseconds: MediaQuery.disableAnimationsOf(context)
+                          ? 0
+                          : 420,
+                    ),
+                    curve: Curves.easeInOutCubic,
+                    builder: (context, value, _) => Container(
+                      height: 4,
+                      alignment: AlignmentDirectional.centerStart,
+                      color: scheme.primary.withOpacity(0.16),
+                      child: FractionallySizedBox(
+                        widthFactor: value,
+                        heightFactor: 1,
+                        child: ColoredBox(color: RewardColors.accent(scheme)),
+                      ),
+                    ),
+                  ),
+                ),
+              _stop(context, i),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _stop(BuildContext context, int index) {
+    final scheme = Theme.of(context).colorScheme;
+    final accent = RewardColors.accent(scheme);
+    final brand = HomeCardStyle.brandForeground(scheme);
+    final lit = index < done;
+    final next = index == done;
+    final latest = index == done - 1;
+    return AnimatedBuilder(
+      animation: burst,
+      builder: (context, child) => CustomPaint(
+        foregroundPainter: latest
+            ? _SparkBurstPainter(
+                progress: burst.value,
+                color: accent,
+                secondary: scheme.primary,
+              )
+            : null,
+        child: Transform.scale(
+          scale: latest ? 1 + 0.12 * math.sin(burst.value * math.pi) : 1,
+          child: child,
+        ),
+      ),
+      child: AnimatedContainer(
+        duration: Duration(
+          milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 220,
+        ),
+        width: _size,
+        height: _size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: lit ? accent : scheme.primary.withOpacity(next ? 0.10 : 0.05),
+          border: Border.all(
+            color: lit
+                ? accent
+                : next
+                ? brand
+                : scheme.primary.withOpacity(0.16),
+            width: next ? 2 : 1,
+          ),
+        ),
+        child: Icon(
+          lit ? Icons.auto_awesome_rounded : Icons.auto_awesome_outlined,
+          size: 22,
+          color: lit
+              ? (scheme.brightness == Brightness.dark
+                    ? const Color(0xFF3A1608)
+                    : Colors.white)
+              : brand.withOpacity(next ? 1 : 0.45),
+        ),
+      ),
+    );
+  }
+}
+
+class _StreakPill extends StatelessWidget {
+  const _StreakPill({
+    required this.label,
+    required this.lit,
+    required this.animation,
+  });
+
+  final String label;
+  final bool lit;
+  final Animation<double> animation;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final foreground = lit
+        ? RewardColors.foreground(scheme)
+        : HomeCardStyle.secondaryForeground(scheme);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 6, 12, 6),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        color: lit
+            ? RewardColors.background(scheme)
+            : scheme.onSurface.withOpacity(0.05),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedBuilder(
+            animation: animation,
+            builder: (context, child) => Transform.scale(
+              scale: 1 + 0.1 * math.sin(animation.value * math.pi),
+              child: child,
+            ),
+            child: Icon(
+              Icons.local_fire_department_rounded,
+              size: 18,
+              color: lit ? RewardColors.accent(scheme) : foreground,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: foreground,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bars for the current week; the taller the bar, the more sparks that day.
 class _WeekActivityRow extends StatelessWidget {
   const _WeekActivityRow({required this.dayKey, required this.completions});
 
@@ -336,97 +451,55 @@ class _WeekActivityRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final l10n = context.l10n;
     final materialL10n = MaterialLocalizations.of(context);
-    final markerSize = math.max(
-      20.0,
-      MediaQuery.textScalerOf(context).scale(11) * 1.2 + 4,
+    final today = DateUtils.dateOnly(
+      DateTime.tryParse(dayKey) ?? DateTime.now(),
     );
-    final today = DateUtils.dateOnly(DateTime.tryParse(dayKey) ?? DateTime.now());
-    final monday = DateTime(today.year, today.month, today.day - today.weekday + 1);
-    return Wrap(
-      spacing: 12,
-      runSpacing: 8,
-      children: List.generate(7, (index) {
-        final day = DateTime(monday.year, monday.month, monday.day + index);
-        final key = day.toIso8601String().split('T').first;
-        final future = day.isAfter(today);
-        final count = future ? 0 : (completions[key] ?? 0).clamp(0, 999);
-        final active = count > 0;
-        final current = DateUtils.isSameDay(day, today);
-        final label = '${materialL10n.formatMediumDate(day)}: '
-            '${l10n.trf('Completed sparks: {count}', {'count': count})}';
-        return SizedBox.square(
-          dimension: markerSize,
-          child: Semantics(
-            label: label,
-            child: Tooltip(
-              message: label,
-              excludeFromSemantics: true,
-              child: ExcludeSemantics(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: markerSize),
-                    child: AspectRatio(
-                      aspectRatio: 1,
-                      child: Container(
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: active
-                              ? RewardColors.background(scheme)
-                              : current
-                              ? scheme.primary.withOpacity(0.06)
-                              : future
-                              ? Colors.transparent
-                              : scheme.onSurfaceVariant.withOpacity(0.06),
-                          border: Border.all(
-                            color: current
-                                ? HomeCardStyle.brandForeground(scheme)
-                                : active
-                                ? RewardColors.accent(scheme).withOpacity(0.6)
-                                : future
-                                ? scheme.outline
-                                : scheme.onSurfaceVariant.withOpacity(0.20),
-                            width: current ? 1.8 : 1,
-                          ),
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            materialL10n.narrowWeekdays[day.weekday % 7],
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              fontSize: 11,
-                              height: 1.2,
-                              color: active
-                                  ? RewardColors.foreground(scheme)
-                                  : current
-                                  ? HomeCardStyle.brandForeground(scheme)
-                                  : HomeCardStyle.secondaryForeground(scheme),
-                              fontWeight: current || active
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+    final monday = DateTime(
+      today.year,
+      today.month,
+      today.day - today.weekday + 1,
+    );
+    final days = [
+      for (var i = 0; i < 7; i++)
+        DateTime(monday.year, monday.month, monday.day + i),
+    ];
+    int countOf(DateTime day) => day.isAfter(today)
+        ? 0
+        : (completions[day.toIso8601String().split('T').first] ?? 0).clamp(
+            0,
+            999,
+          );
+    final best = days.map(countOf).fold(3, math.max);
+
+    return Row(
+      children: [
+        for (final (index, day) in days.indexed)
+          Expanded(
+            child: SparkDayBar(
+              // Bars rise from Monday to Sunday.
+              riseTime: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : Duration(milliseconds: 380 + 70 * index),
+              letter: materialL10n.narrowWeekdays[day.weekday % 7],
+              label:
+                  '${materialL10n.formatMediumDate(day)}: '
+                  '${l10n.trf('Completed sparks: {count}', {'count': countOf(day)})}',
+              fill: countOf(day) / best,
+              current: DateUtils.isSameDay(day, today),
             ),
           ),
-        );
-      }),
+      ],
     );
   }
 }
 
 class _SparkBurstPainter extends CustomPainter {
   const _SparkBurstPainter({
-    required this.progress, required this.color, required this.secondary,
+    required this.progress,
+    required this.color,
+    required this.secondary,
   });
 
   final double progress;
@@ -441,15 +514,24 @@ class _SparkBurstPainter extends CustomPainter {
     final fade = (1 - progress) * 0.8;
     for (var i = 0; i < 10; i++) {
       final angle = i * math.pi * 2 / 10 - math.pi / 2;
-      final point = center + Offset(math.cos(angle), math.sin(angle)) * distance;
+      final point =
+          center + Offset(math.cos(angle), math.sin(angle)) * distance;
       final paint = Paint()
         ..color = (i.isEven ? color : secondary).withOpacity(fade)
         ..strokeWidth = 1.4
         ..strokeCap = StrokeCap.round;
       final radius = (1 - progress) * 2;
       if (i.isEven) {
-        canvas.drawLine(point - Offset(radius, 0), point + Offset(radius, 0), paint);
-        canvas.drawLine(point - Offset(0, radius), point + Offset(0, radius), paint);
+        canvas.drawLine(
+          point - Offset(radius, 0),
+          point + Offset(radius, 0),
+          paint,
+        );
+        canvas.drawLine(
+          point - Offset(0, radius),
+          point + Offset(0, radius),
+          paint,
+        );
       } else {
         canvas.drawCircle(point, radius * 0.65, paint);
       }
@@ -458,6 +540,7 @@ class _SparkBurstPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SparkBurstPainter oldDelegate) =>
-      progress != oldDelegate.progress || color != oldDelegate.color ||
+      progress != oldDelegate.progress ||
+      color != oldDelegate.color ||
       secondary != oldDelegate.secondary;
 }
